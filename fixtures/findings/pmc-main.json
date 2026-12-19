@@ -1,0 +1,39 @@
+{
+  "route_summary": "Main citizen gate has a concrete ramp, but parked two-wheelers block the bottom entry during morning hours.",
+  "segments": [
+    { "label": "drop-off", "start": "00:00", "end": "00:15" },
+    { "label": "path", "start": "00:15", "end": "00:29" },
+    { "label": "entrance", "start": "00:29", "end": "00:50" }
+  ],
+  "findings": [
+    {
+      "type": "vehicle_obstruction",
+      "severity": 4,
+      "start": "00:20",
+      "end": "00:28",
+      "description": "Two-wheelers parked along the narrow footpath reduce clear passing width.",
+      "estimate": {
+        "quantity": "width_cm",
+        "value": 72,
+        "basis": "visual gap between parked handlebar and compound wall"
+      },
+      "confidence": "medium",
+      "alternatives_seen": ""
+    },
+    {
+      "type": "ramp_obstructed",
+      "severity": 5,
+      "start": "00:29",
+      "end": "00:38",
+      "description": "Two parked scooters completely block the lower entrance of the concrete ramp.",
+      "confidence": "high",
+      "alternatives_seen": "Security guard may move bikes on request"
+    }
+  ],
+  "positives": [
+    { "type": "ramp", "start": "00:29", "description": "Permanent concrete ramp leading toward the main lobby" }
+  ],
+  "unclear": [
+    "Whether scooters are cleared later in the afternoon"
+  ]
+}

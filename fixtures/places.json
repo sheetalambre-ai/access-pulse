@@ -1,0 +1,341 @@
+{
+  "places": [
+    {
+      "placeId": "place_ruby_hall_pune",
+      "name": "Ruby Hall Clinic, Sassoon Road",
+      "formattedAddress": "40, Sassoon Road, Sangamvadi, Pune, Maharashtra 411001",
+      "location": { "lat": 18.5326, "lng": 73.8772 },
+      "category": "Hospital",
+      "googleAccessibilityOptions": {
+        "wheelchairAccessibleEntrance": true,
+        "wheelchairAccessibleParking": true,
+        "wheelchairAccessibleRestroom": true,
+        "wheelchairAccessibleSeating": true
+      },
+      "updatedAt": "2026-12-10T10:00:00Z"
+    },
+    {
+      "placeId": "place_pmc_shivajinagar",
+      "name": "Pune Municipal Corporation (PMC) Main Building",
+      "formattedAddress": "Shivajinagar, Pune, Maharashtra 411005",
+      "location": { "lat": 18.5236, "lng": 73.8527 },
+      "category": "Government Office",
+      "googleAccessibilityOptions": {
+        "wheelchairAccessibleEntrance": true,
+        "wheelchairAccessibleParking": false,
+        "wheelchairAccessibleRestroom": false
+      },
+      "updatedAt": "2026-12-08T09:30:00Z"
+    },
+    {
+      "placeId": "place_metro_shivajinagar",
+      "name": "Shivajinagar Metro Station",
+      "formattedAddress": "Pune Metro Purple Line, Shivajinagar, Pune 411005",
+      "location": { "lat": 18.5314, "lng": 73.8446 },
+      "category": "Metro Station",
+      "googleAccessibilityOptions": {
+        "wheelchairAccessibleEntrance": true,
+        "wheelchairAccessibleParking": true,
+        "wheelchairAccessibleRestroom": true,
+        "wheelchairAccessibleSeating": true
+      },
+      "updatedAt": "2026-12-14T15:00:00Z"
+    }
+  ],
+  "entrances": [
+    {
+      "entranceId": "ent_ruby_main",
+      "placeId": "place_ruby_hall_pune",
+      "label": "Main Gate (Sassoon Road)",
+      "arrivalMode": "auto",
+      "location": { "lat": 18.5324, "lng": 73.8771 },
+      "dropOffPoint": { "lat": 18.5323, "lng": 73.8770 },
+      "latestAuditId": "aud_ruby_main",
+      "latestConfirmedAt": "2026-12-10T10:15:00Z"
+    },
+    {
+      "entranceId": "ent_ruby_east",
+      "placeId": "place_ruby_hall_pune",
+      "label": "Gate 2 — East Side OPD Ramp",
+      "arrivalMode": "auto",
+      "location": { "lat": 18.5328, "lng": 73.8776 },
+      "dropOffPoint": { "lat": 18.5329, "lng": 73.8777 },
+      "latestAuditId": "aud_ruby_east",
+      "latestConfirmedAt": "2026-12-12T11:20:00Z"
+    },
+    {
+      "entranceId": "ent_pmc_main",
+      "placeId": "place_pmc_shivajinagar",
+      "label": "Main Citizen Gate",
+      "arrivalMode": "auto",
+      "location": { "lat": 18.5235, "lng": 73.8526 },
+      "dropOffPoint": { "lat": 18.5234, "lng": 73.8525 },
+      "latestAuditId": "aud_pmc_main",
+      "latestConfirmedAt": "2026-12-08T10:00:00Z"
+    },
+    {
+      "entranceId": "ent_pmc_rear",
+      "placeId": "place_pmc_shivajinagar",
+      "label": "East Side Ramp Entrance",
+      "arrivalMode": "cab",
+      "location": { "lat": 18.5239, "lng": 73.8531 },
+      "dropOffPoint": { "lat": 18.5240, "lng": 73.8532 }
+    },
+    {
+      "entranceId": "ent_metro_gate1",
+      "placeId": "place_metro_shivajinagar",
+      "label": "Gate 1 (Lift & Concourse)",
+      "arrivalMode": "metro",
+      "location": { "lat": 18.5315, "lng": 73.8445 },
+      "dropOffPoint": { "lat": 18.5314, "lng": 73.8444 },
+      "latestAuditId": "aud_metro_gate1",
+      "latestConfirmedAt": "2026-12-14T15:30:00Z"
+    }
+  ],
+  "audits": [
+    {
+      "auditId": "aud_ruby_main",
+      "placeId": "place_ruby_hall_pune",
+      "entranceId": "ent_ruby_main",
+      "contributorUid": "seed_volunteer_1",
+      "recordedAt": "2026-12-10T10:00:00Z",
+      "modelId": "fixture-seed-v0",
+      "status": "confirmed",
+      "routeSummary": "Auto drop-off leads across a raised kerb to the main portico, where three concrete steps without handrails block step-free entry.",
+      "segments": [
+        { "label": "drop-off", "start": "00:00", "end": "00:14" },
+        { "label": "path", "start": "00:14", "end": "00:34" },
+        { "label": "approach", "start": "00:34", "end": "00:42" },
+        { "label": "entrance", "start": "00:42", "end": "00:58" }
+      ],
+      "positives": [
+        { "type": "seating", "start": "00:26", "description": "Covered stone bench beside the security booth" }
+      ],
+      "unclear": [
+        "Interior reception counter height could not be seen through tinted glass doors",
+        "Evening lighting quality was not visible in daytime recording"
+      ],
+      "voiceNoteTranscript": "Security guard told me wheelchair users should take Gate 2 on the east side.",
+      "createdAt": "2026-12-10T10:05:00Z"
+    },
+    {
+      "auditId": "aud_ruby_east",
+      "placeId": "place_ruby_hall_pune",
+      "entranceId": "ent_ruby_east",
+      "contributorUid": "seed_volunteer_1",
+      "recordedAt": "2026-12-12T11:00:00Z",
+      "modelId": "fixture-seed-v0",
+      "status": "confirmed",
+      "routeSummary": "East side OPD drop-off has a usable concrete ramp that steepens near the top landing; lacks tactile guiding blocks and has an open drain edge near the footpath.",
+      "segments": [
+        { "label": "drop-off", "start": "00:00", "end": "00:12" },
+        { "label": "path", "start": "00:12", "end": "00:25" },
+        { "label": "approach", "start": "00:25", "end": "00:51" },
+        { "label": "entrance", "start": "00:51", "end": "01:08" }
+      ],
+      "positives": [
+        { "type": "ramp", "start": "00:25", "description": "Continuous concrete ramp reaching the OPD foyer" },
+        { "type": "handrail", "start": "00:30", "description": "Single-side steel handrail along the ramp" },
+        { "type": "lift", "start": "01:02", "description": "Wide automatic OPD lift visible inside the lobby" }
+      ],
+      "unclear": [
+        "Exact ramp slope percentage cannot be measured from video",
+        "Accessible restroom door inside OPD lobby was not filmed"
+      ],
+      "createdAt": "2026-12-12T11:05:00Z"
+    },
+    {
+      "auditId": "aud_pmc_main",
+      "placeId": "place_pmc_shivajinagar",
+      "entranceId": "ent_pmc_main",
+      "contributorUid": "seed_volunteer_2",
+      "recordedAt": "2026-12-08T09:30:00Z",
+      "modelId": "fixture-seed-v0",
+      "status": "confirmed",
+      "routeSummary": "Main citizen gate has a concrete ramp, but parked two-wheelers block the bottom entry during morning hours.",
+      "segments": [
+        { "label": "drop-off", "start": "00:00", "end": "00:15" },
+        { "label": "path", "start": "00:15", "end": "00:29" },
+        { "label": "entrance", "start": "00:29", "end": "00:50" }
+      ],
+      "positives": [
+        { "type": "ramp", "start": "00:29", "description": "Permanent concrete ramp leading toward the main lobby" }
+      ],
+      "unclear": [
+        "Whether scooters are cleared later in the afternoon"
+      ],
+      "voiceNoteTranscript": "Parked scooters blocked the entire bottom of the ramp around 9:30 AM.",
+      "createdAt": "2026-12-08T09:35:00Z"
+    },
+    {
+      "auditId": "aud_metro_gate1",
+      "placeId": "place_metro_shivajinagar",
+      "entranceId": "ent_metro_gate1",
+      "contributorUid": "seed_volunteer_2",
+      "recordedAt": "2026-12-14T15:00:00Z",
+      "modelId": "fixture-seed-v0",
+      "status": "confirmed",
+      "routeSummary": "Level drop-off leads directly along bright yellow tactile paving to a wide glass lift into the concourse.",
+      "segments": [
+        { "label": "drop-off", "start": "00:00", "end": "00:10" },
+        { "label": "path", "start": "00:10", "end": "00:28" },
+        { "label": "entrance", "start": "00:28", "end": "00:46" }
+      ],
+      "positives": [
+        { "type": "level_entry", "start": "00:08", "description": "Flush dropped kerb directly from auto bay to footpath" },
+        { "type": "tactile", "start": "00:12", "description": "Continuous yellow tactile guiding tiles to the lift door" },
+        { "type": "lift", "start": "00:32", "description": "Wide street-to-concourse lift with Braille buttons" }
+      ],
+      "unclear": [
+        "Audio announcement volume inside the lift could not be judged"
+      ],
+      "createdAt": "2026-12-14T15:05:00Z"
+    }
+  ],
+  "findings": [
+    {
+      "findingId": "fnd_ruby_main_1",
+      "auditId": "aud_ruby_main",
+      "type": "kerb",
+      "severity": 4,
+      "start": "00:18",
+      "end": "00:24",
+      "startSeconds": 18,
+      "framePath": "frames/ruby-main-kerb.svg",
+      "description": "High broken kerb at the auto drop-off with no flush ramp cut.",
+      "estimate": {
+        "quantity": "step_height_cm",
+        "value": 16,
+        "basis": "visual comparison against standard auto-rickshaw rim height",
+        "isMeasured": false
+      },
+      "confidence": "high",
+      "alternativesSeen": "Flat driveway gap approx. 25 m to the right",
+      "guidelineClause": "HG 2021 §3.4.3",
+      "contributorVerdict": "confirmed"
+    },
+    {
+      "findingId": "fnd_ruby_main_2",
+      "auditId": "aud_ruby_main",
+      "type": "steps",
+      "severity": 5,
+      "start": "00:42",
+      "end": "00:49",
+      "startSeconds": 42,
+      "framePath": "frames/ruby-main-steps.svg",
+      "description": "Three concrete steps at the main gate with no ramp beside them.",
+      "estimate": {
+        "quantity": "step_count",
+        "value": 3,
+        "basis": "3 risers clearly visible in paused front view",
+        "isMeasured": false
+      },
+      "confidence": "high",
+      "alternativesSeen": "Sign directs wheelchair users to Gate 2 east side OPD ramp",
+      "guidelineClause": "HG 2021 §4.2 / §4.3",
+      "contributorVerdict": "confirmed"
+    },
+    {
+      "findingId": "fnd_ruby_main_3",
+      "auditId": "aud_ruby_main",
+      "type": "no_handrail",
+      "severity": 4,
+      "start": "00:44",
+      "end": "00:50",
+      "startSeconds": 44,
+      "framePath": "frames/ruby-main-steps.svg",
+      "description": "No handrail installed on either side of the main gate steps.",
+      "confidence": "high",
+      "alternativesSeen": "",
+      "guidelineClause": "HG 2021 §4.5",
+      "contributorVerdict": "confirmed"
+    },
+    {
+      "findingId": "fnd_ruby_east_1",
+      "auditId": "aud_ruby_east",
+      "type": "no_tactile",
+      "severity": 3,
+      "start": "00:14",
+      "end": "00:24",
+      "startSeconds": 14,
+      "framePath": "frames/ruby-east-tactile.svg",
+      "description": "No tactile guiding or warning tiles from the drop-off bay to the OPD ramp.",
+      "confidence": "high",
+      "alternativesSeen": "Smooth painted footpath edge only",
+      "guidelineClause": "HG 2021 §3.6",
+      "contributorVerdict": "confirmed"
+    },
+    {
+      "findingId": "fnd_ruby_east_2",
+      "auditId": "aud_ruby_east",
+      "type": "open_drain",
+      "severity": 3,
+      "start": "00:33",
+      "end": "00:38",
+      "startSeconds": 33,
+      "framePath": "frames/ruby-east-tactile.svg",
+      "description": "Partially uncovered stormwater drain edge next to the ramp approach.",
+      "confidence": "medium",
+      "alternativesSeen": "Keep to the left side near the railing",
+      "guidelineClause": "HG 2021 §3.3.4",
+      "contributorVerdict": "confirmed"
+    },
+    {
+      "findingId": "fnd_ruby_east_3",
+      "auditId": "aud_ruby_east",
+      "type": "steep_ramp",
+      "severity": 3,
+      "start": "00:51",
+      "end": "00:58",
+      "startSeconds": 51,
+      "framePath": "frames/ruby-east-ramp.svg",
+      "description": "Ramp appears steep near the top landing; a manual wheelchair user may need help.",
+      "estimate": {
+        "quantity": "ramp_slope",
+        "value": 10,
+        "basis": "visual estimate roughly 1:10 gradient compared to adjacent railing posts",
+        "isMeasured": false
+      },
+      "confidence": "medium",
+      "alternativesSeen": "Hospital attendant stationed near the top door",
+      "guidelineClause": "HG 2021 §4.4",
+      "contributorVerdict": "confirmed"
+    },
+    {
+      "findingId": "fnd_pmc_main_1",
+      "auditId": "aud_pmc_main",
+      "type": "ramp_obstructed",
+      "severity": 5,
+      "start": "00:29",
+      "end": "00:38",
+      "startSeconds": 29,
+      "framePath": "frames/pmc-ramp-blocked.svg",
+      "description": "Two parked scooters completely block the lower entrance of the concrete ramp.",
+      "confidence": "high",
+      "alternativesSeen": "Security guard may move bikes on request",
+      "guidelineClause": "HG 2021 §4.4.1",
+      "contributorVerdict": "confirmed"
+    },
+    {
+      "findingId": "fnd_pmc_main_2",
+      "auditId": "aud_pmc_main",
+      "type": "vehicle_obstruction",
+      "severity": 4,
+      "start": "00:20",
+      "end": "00:28",
+      "startSeconds": 20,
+      "framePath": "frames/pmc-ramp-blocked.svg",
+      "description": "Two-wheelers parked along the narrow footpath reduce clear passing width.",
+      "estimate": {
+        "quantity": "width_cm",
+        "value": 72,
+        "basis": "visual gap between parked handlebar and compound wall",
+        "isMeasured": false
+      },
+      "confidence": "medium",
+      "alternativesSeen": "",
+      "guidelineClause": "HG 2021 §3.1 / §3.5",
+      "contributorVerdict": "confirmed"
+    }
+  ]
+}

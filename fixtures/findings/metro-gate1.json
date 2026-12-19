@@ -1,0 +1,17 @@
+{
+  "route_summary": "Level drop-off leads directly along bright yellow tactile paving to a wide glass lift into the concourse.",
+  "segments": [
+    { "label": "drop-off", "start": "00:00", "end": "00:10" },
+    { "label": "path", "start": "00:10", "end": "00:28" },
+    { "label": "entrance", "start": "00:28", "end": "00:46" }
+  ],
+  "findings": [],
+  "positives": [
+    { "type": "level_entry", "start": "00:08", "description": "Flush dropped kerb directly from auto bay to footpath" },
+    { "type": "tactile", "start": "00:12", "description": "Continuous yellow tactile guiding tiles to the lift door" },
+    { "type": "lift", "start": "00:32", "description": "Wide street-to-concourse lift with Braille buttons" }
+  ],
+  "unclear": [
+    "Audio announcement volume inside the lift could not be judged"
+  ]
+}

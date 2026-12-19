@@ -1,0 +1,70 @@
+/* AccessPulse Design Tokens — WCAG 2.2 AA High-Contrast (Light & Dark) */
+:root {
+  --ap-bg: #f8fafc;
+  --ap-surface: #ffffff;
+  --ap-surface-muted: #f1f5f9;
+  --ap-border: #cbd5e1;
+  --ap-border-strong: #64748b;
+
+  --ap-text: #0f172a;
+  --ap-text-muted: #334155;
+
+  --ap-primary: #1d4ed8;
+  --ap-primary-hover: #1e40af;
+  --ap-primary-fg: #ffffff;
+  --ap-focus: #2563eb;
+
+  /* Verdict semantics — always paired with icon + text word */
+  --ap-usable-bg: #ecfdf5;
+  --ap-usable-border: #059669;
+  --ap-usable-text: #065f46;
+
+  --ap-help-bg: #fffbeb;
+  --ap-help-border: #d97706;
+  --ap-help-text: #92400e;
+
+  --ap-not-usable-bg: #fef2f2;
+  --ap-not-usable-border: #dc2626;
+  --ap-not-usable-text: #991b1b;
+
+  --ap-unknown-bg: #f1f5f9;
+  --ap-unknown-border: #64748b;
+  --ap-unknown-text: #334155;
+
+  --ap-radius: 1rem;
+  --ap-touch-min: 3.5rem; /* 56px target */
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --ap-bg: #0b1120;
+    --ap-surface: #131c31;
+    --ap-surface-muted: #1e293b;
+    --ap-border: #334155;
+    --ap-border-strong: #94a3b8;
+
+    --ap-text: #f8fafc;
+    --ap-text-muted: #cbd5e1;
+
+    --ap-primary: #3b82f6;
+    --ap-primary-hover: #60a5fa;
+    --ap-primary-fg: #0b1120;
+    --ap-focus: #93c5fd;
+
+    --ap-usable-bg: #064e3b;
+    --ap-usable-border: #34d399;
+    --ap-usable-text: #ecfdf5;
+
+    --ap-help-bg: #78350f;
+    --ap-help-border: #fbbf24;
+    --ap-help-text: #fffbeb;
+
+    --ap-not-usable-bg: #7f1d1d;
+    --ap-not-usable-border: #f87171;
+    --ap-not-usable-text: #fef2f2;
+
+    --ap-unknown-bg: #1e293b;
+    --ap-unknown-border: #94a3b8;
+    --ap-unknown-text: #f1f5f9;
+  }
+}

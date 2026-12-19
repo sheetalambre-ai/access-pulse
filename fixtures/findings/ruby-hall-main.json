@@ -1,0 +1,55 @@
+{
+  "route_summary": "Auto drop-off leads across a raised kerb to the main portico, where three concrete steps without handrails block step-free entry.",
+  "segments": [
+    { "label": "drop-off", "start": "00:00", "end": "00:14" },
+    { "label": "path", "start": "00:14", "end": "00:34" },
+    { "label": "approach", "start": "00:34", "end": "00:42" },
+    { "label": "entrance", "start": "00:42", "end": "00:58" }
+  ],
+  "findings": [
+    {
+      "type": "kerb",
+      "severity": 4,
+      "start": "00:18",
+      "end": "00:24",
+      "description": "High broken kerb at the auto drop-off with no flush ramp cut.",
+      "estimate": {
+        "quantity": "step_height_cm",
+        "value": 16,
+        "basis": "visual comparison against standard auto-rickshaw rim height"
+      },
+      "confidence": "high",
+      "alternatives_seen": "Flat driveway gap approx. 25 m to the right"
+    },
+    {
+      "type": "steps",
+      "severity": 5,
+      "start": "00:42",
+      "end": "00:49",
+      "description": "Three concrete steps at the main gate with no ramp beside them.",
+      "estimate": {
+        "quantity": "step_count",
+        "value": 3,
+        "basis": "3 risers clearly visible in paused front view"
+      },
+      "confidence": "high",
+      "alternatives_seen": "Sign directs wheelchair users to Gate 2 east side OPD ramp"
+    },
+    {
+      "type": "no_handrail",
+      "severity": 4,
+      "start": "00:44",
+      "end": "00:50",
+      "description": "No handrail installed on either side of the main gate steps.",
+      "confidence": "high",
+      "alternatives_seen": ""
+    }
+  ],
+  "positives": [
+    { "type": "seating", "start": "00:26", "description": "Covered stone bench beside the security booth" }
+  ],
+  "unclear": [
+    "Interior reception counter height could not be seen through tinted glass doors",
+    "Evening lighting quality was not visible in daytime recording"
+  ]
+}

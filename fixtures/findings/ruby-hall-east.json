@@ -1,0 +1,52 @@
+{
+  "route_summary": "East side OPD drop-off has a usable concrete ramp that steepens near the top landing; lacks tactile guiding blocks and has an open drain edge near the footpath.",
+  "segments": [
+    { "label": "drop-off", "start": "00:00", "end": "00:12" },
+    { "label": "path", "start": "00:12", "end": "00:25" },
+    { "label": "approach", "start": "00:25", "end": "00:51" },
+    { "label": "entrance", "start": "00:51", "end": "01:08" }
+  ],
+  "findings": [
+    {
+      "type": "no_tactile",
+      "severity": 3,
+      "start": "00:14",
+      "end": "00:24",
+      "description": "No tactile guiding or warning tiles from the drop-off bay to the OPD ramp.",
+      "confidence": "high",
+      "alternatives_seen": "Smooth painted footpath edge only"
+    },
+    {
+      "type": "open_drain",
+      "severity": 3,
+      "start": "00:33",
+      "end": "00:38",
+      "description": "Partially uncovered stormwater drain edge next to the ramp approach.",
+      "confidence": "medium",
+      "alternatives_seen": "Keep to the left side near the railing"
+    },
+    {
+      "type": "steep_ramp",
+      "severity": 3,
+      "start": "00:51",
+      "end": "00:58",
+      "description": "Ramp appears steep near the top landing; a manual wheelchair user may need help.",
+      "estimate": {
+        "quantity": "ramp_slope",
+        "value": 10,
+        "basis": "visual estimate roughly 1:10 gradient compared to adjacent railing posts"
+      },
+      "confidence": "medium",
+      "alternatives_seen": "Hospital attendant stationed near the top door"
+    }
+  ],
+  "positives": [
+    { "type": "ramp", "start": "00:25", "description": "Continuous concrete ramp reaching the OPD foyer" },
+    { "type": "handrail", "start": "00:30", "description": "Single-side steel handrail along the ramp" },
+    { "type": "lift", "start": "01:02", "description": "Wide automatic OPD lift visible inside the lobby" }
+  ],
+  "unclear": [
+    "Exact ramp slope percentage cannot be measured from video",
+    "Accessible restroom door inside OPD lobby was not filmed"
+  ]
+}

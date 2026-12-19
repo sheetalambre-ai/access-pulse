@@ -1,0 +1,277 @@
+export type LanguageCode = 'en' | 'hi' | 'mr';
+
+export type ArrivalMode = 'auto' | 'cab' | 'bus' | 'metro' | 'foot';
+
+export type SegmentLabel = 'drop-off' | 'path' | 'approach' | 'entrance' | 'inside';
+
+export const BARRIER_TYPES = [
+  'steps',
+  'kerb',
+  'steep_ramp',
+  'ramp_obstructed',
+  'no_handrail',
+  'surface_broken',
+  'open_drain',
+  'gap_or_grating',
+  'narrow_passage',
+  'door_heavy_or_narrow',
+  'no_tactile',
+  'poor_lighting',
+  'vehicle_obstruction',
+  'crowd',
+  'other',
+] as const;
+
+export type BarrierType = (typeof BARRIER_TYPES)[number];
+
+export const POSITIVE_TYPES = [
+  'ramp',
+  'handrail',
+  'tactile',
+  'lift',
+  'level_entry',
+  'seating',
+] as const;
+
+export type PositiveType = (typeof POSITIVE_TYPES)[number];
+
+export const CONFIDENCE_LEVELS = ['low', 'medium', 'high'] as const;
+export type ConfidenceLevel = (typeof CONFIDENCE_LEVELS)[number];
+
+export const CONTRIBUTOR_VERDICTS = ['pending', 'confirmed', 'rejected', 'edited'] as const;
+export type ContributorVerdict = (typeof CONTRIBUTOR_VERDICTS)[number];
+
+export const AUDIT_STATUSES = ['analyzing', 'draft', 'confirmed', 'failed'] as const;
+export type AuditStatus = (typeof AUDIT_STATUSES)[number];
+
+export type VerdictStatus = 'usable' | 'usable_with_help' | 'not_usable' | 'unknown';
+
+export const PROFILE_PRESET_IDS = [
+  'manual_wheelchair',
+  'power_wheelchair',
+  'walker_crutches',
+  'low_vision',
+  'blind_cane',
+  'elderly_fatigue',
+] as const;
+
+export type ProfilePresetId = (typeof PROFILE_PRESET_IDS)[number];
+
+export type EstimateQuantity = 'step_count' | 'step_height_cm' | 'ramp_slope' | 'width_cm';
+
+export interface GeoPoint {
+  lat: number;
+  lng: number;
+}
+
+export interface GoogleAccessibilityOptions {
+  wheelchairAccessibleEntrance?: boolean;
+  wheelchairAccessibleParking?: boolean;
+  wheelchairAccessibleRestroom?: boolean;
+  wheelchairAccessibleSeating?: boolean;
+}
+
+export interface Place {
+  placeId: string;
+  name: string;
+  formattedAddress: string;
+  location: GeoPoint;
+  googleAccessibilityOptions: GoogleAccessibilityOptions;
+  category?: string;
+  updatedAt: string;
+}
+
+export interface Entrance {
+  entranceId: string;
+  placeId: string;
+  label: string;
+  arrivalMode: ArrivalMode;
+  location?: GeoPoint;
+  dropOffPoint?: GeoPoint;
+  latestAuditId?: string;
+  latestConfirmedAt?: string;
+}
+
+export interface RouteSegment {
+  label: SegmentLabel;
+  start: string;
+  end: string;
+}
+
+export interface MeasurementEstimate {
+  quantity: EstimateQuantity;
+  value: number;
+  basis: string;
+  isMeasured?: boolean;
+}
+
+export interface Finding {
+  findingId: string;
+  auditId: string;
+  type: BarrierType;
+  severity: 1 | 2 | 3 | 4 | 5;
+  start: string;
+  end: string;
+  startSeconds: number;
+  framePath?: string;
+  description: string;
+  estimate?: MeasurementEstimate;
+  confidence: ConfidenceLevel;
+  alternativesSeen: string;
+  guidelineClause: string;
+  contributorVerdict: ContributorVerdict;
+}
+
+export interface PositiveFeature {
+  type: PositiveType;
+  start: string;
+  description: string;
+}
+
+export interface Audit {
+  auditId: string;
+  placeId: string;
+  entranceId: string;
+  contributorUid: string;
+  recordedAt: string;
+  videoPath?: string;
+  modelId: string;
+  status: AuditStatus;
+  progressStage?: string;
+  errorMessage?: string;
+  routeSummary: string;
+  segments: RouteSegment[];
+  positives: PositiveFeature[];
+  unclear: string[];
+  voiceNoteTranscript?: string;
+  createdAt: string;
+}
+
+export interface MobilityThresholds {
+  maxStepCount: number;
+  maxStepHeightCm: number;
+  canUseSteepRampAlone: boolean;
+  needsHandrails: boolean;
+  needsTactilePaving: boolean;
+  needsGoodLighting: boolean;
+  minWidthCm: number;
+  maxWalkMeters: number;
+}
+
+export interface MobilityProfile {
+  uid?: string;
+  preset: ProfilePresetId;
+  thresholds: MobilityThresholds;
+  language: LanguageCode;
+  speechRate: number;
+  handsFree: boolean;
+  updatedAt?: string;
+}
+
+export type FindingImpact = 'blocks' | 'caution' | 'informational';
+
+export interface DecidingFinding {
+  findingId: string;
+  type: BarrierType;
+  start: string;
+  startSeconds: number;
+  severity: 1 | 2 | 3 | 4 | 5;
+  description: string;
+  impact: FindingImpact;
+  reason: string;
+  confidence: ConfidenceLevel;
+}
+
+export interface VerdictResult {
+  status: VerdictStatus;
+  oneLineReason: string;
+  decidingFindings: DecidingFinding[];
+  isStale: boolean;
+  daysSinceChecked: number | null;
+  checkedAt: string | null;
+}
+
+export interface EntranceSummaryCard {
+  entrance: Entrance;
+  verdict: VerdictResult;
+  findingCount: number;
+  positiveCount: number;
+  topFindings: DecidingFinding[];
+  auditId?: string;
+  recordedAt?: string;
+  hasVideo: boolean;
+}
+
+export interface PlaceSummaryResponse {
+  place: Place;
+  profile: MobilityProfile;
+  overallVerdict: VerdictResult;
+  bestEntranceId: string | null;
+  entrances: EntranceSummaryCard[];
+  googleMapsBaseline: GoogleAccessibilityOptions;
+}
+
+export interface EnrichedFinding extends Finding {
+  frameUrl?: string;
+  impactOnProfile: FindingImpact;
+  impactReason: string;
+  screenReaderText: string;
+  guidelineTitle: string;
+  guidelinePriority: 'P0' | 'P1' | 'P2';
+}
+
+export interface EntranceDetailResponse {
+  place: Place;
+  entrance: Entrance;
+  audit: Audit | null;
+  videoUrl?: string;
+  findings: EnrichedFinding[];
+  positives: PositiveFeature[];
+  unclear: string[];
+  verdict: VerdictResult;
+}
+
+export interface GuidelineReference {
+  clause: string;
+  title: string;
+  priority: 'P0' | 'P1' | 'P2';
+  remediation: string;
+  standard: string;
+}
+
+export interface PriorityFixItem {
+  findingId: string;
+  type: BarrierType;
+  priority: 'P0' | 'P1' | 'P2';
+  severity: 1 | 2 | 3 | 4 | 5;
+  start: string;
+  description: string;
+  frameUrl?: string;
+  guideline: GuidelineReference;
+  recommendedAction: string;
+}
+
+export interface InstitutionReport {
+  audit: Audit;
+  place: Place;
+  entrance: Entrance;
+  summary: string;
+  findingsWithFrames: Array<Finding & { frameUrl?: string; guideline: GuidelineReference }>;
+  fixList: PriorityFixItem[];
+  sugamyaBharatPayload: {
+    placeName: string;
+    address: string;
+    entranceLabel: string;
+    recordedAt: string;
+    issueCount: number;
+    portalUrl: string;
+    summaryText: string;
+  };
+  shareUrl: string;
+}
+
+export interface ApiErrorResponse {
+  error: string;
+  code: string;
+  details?: unknown;
+}
