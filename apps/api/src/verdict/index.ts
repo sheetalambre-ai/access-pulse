@@ -8,8 +8,10 @@ import {
   type Entrance,
   type EntranceSummaryCard,
   type Finding,
+  type LivePulseSummary,
   type MobilityProfile,
   type PositiveFeature,
+  type RouteSegment,
   type VerdictStatus,
 } from '@accesspulse/shared';
 import type { MediaStorage } from '../storage/types.js';
@@ -26,21 +28,19 @@ export function enrichFindingsForProfile(
   profile: MobilityProfile,
   media: MediaStorage,
   positives: PositiveFeature[] = [],
+  segments?: RouteSegment[],
 ): EnrichedFinding[] {
-  const hasRampPositive = positives.some((p) => p.type === 'ramp');
-  const hasLiftPositive = positives.some((p) => p.type === 'lift');
-  const hasHandrailFinding = findings.some(
-    (f) => f.contributorVerdict !== 'rejected' && f.type === 'no_handrail',
-  );
+  const activeFindings = findings.filter((f) => f.contributorVerdict !== 'rejected');
+  const hasHandrailFinding = activeFindings.some((f) => f.type === 'no_handrail');
   const presetLabel = PROFILE_PRESETS[profile.preset].label;
 
-  return findings
-    .filter((f) => f.contributorVerdict !== 'rejected')
+  return activeFindings
     .sort((a, b) => a.startSeconds - b.startSeconds)
     .map((finding) => {
       const evaluation = evaluateFindingForProfile(finding, profile, {
-        hasRampPositive,
-        hasLiftPositive,
+        positives,
+        activeFindings,
+        segments,
         hasHandrailFinding,
       });
       const guideline = getGuidelineForBarrier(finding.type);
@@ -64,15 +64,29 @@ export function sortEntranceCardsBestFirst(cards: EntranceSummaryCard[]): Entran
   });
 }
 
+export interface BuildEntranceCardOptions {
+  auditId?: string;
+  recordedAt?: string;
+  positives?: PositiveFeature[];
+  segments?: RouteSegment[];
+  unclear?: string[];
+  routeSummary?: string;
+  hasVideo?: boolean;
+  livePulse?: LivePulseSummary;
+}
+
 export function buildEntranceSummaryCard(
   entrance: Entrance,
   findings: Finding[],
   profile: MobilityProfile,
-  options?: { auditId?: string; recordedAt?: string; positives?: PositiveFeature[]; hasVideo?: boolean },
+  options?: BuildEntranceCardOptions,
 ): EntranceSummaryCard {
   const verdict = computeVerdict(findings, profile, {
     recordedAt: options?.recordedAt ?? null,
     positives: options?.positives ?? [],
+    ...(options?.segments !== undefined ? { segments: options.segments } : {}),
+    ...(options?.unclear !== undefined ? { unclear: options.unclear } : {}),
+    ...(options?.routeSummary !== undefined ? { routeSummary: options.routeSummary } : {}),
   });
   return {
     entrance,
@@ -83,5 +97,6 @@ export function buildEntranceSummaryCard(
     auditId: options?.auditId,
     recordedAt: options?.recordedAt,
     hasVideo: Boolean(options?.hasVideo),
+    ...(options?.livePulse ? { livePulse: options.livePulse } : {}),
   };
 }

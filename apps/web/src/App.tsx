@@ -1,37 +1,62 @@
+import { Suspense, lazy } from 'react';
 import { BrowserRouter, Route, Routes, Navigate } from 'react-router-dom';
+import { ThemeProvider } from './lib/theme-context';
 import { I18nProvider } from './lib/i18n';
 import { ProfileProvider } from './lib/profile-context';
 import { AnnouncerProvider } from './lib/live-region';
+import { AuthProvider } from './lib/auth-context';
 import { AppShell } from './components/AppShell';
-import { OnboardingPage } from './onboarding/OnboardingPage';
-import { HomeAskPage } from './ask/HomeAskPage';
-import { PlaceDetailPage } from './ask/PlaceDetailPage';
-import { CapturePage } from './capture/CapturePage';
-import { ReviewPage } from './review/ReviewPage';
-import { EvidencePage } from './evidence/EvidencePage';
-import { ReportPage } from './report/ReportPage';
+import { LoadingSkeleton } from './components/LoadingSkeleton';
+
+const HomeAskPage = lazy(() =>
+  import('./ask/HomeAskPage').then((m) => ({ default: m.HomeAskPage })),
+);
+const OnboardingPage = lazy(() =>
+  import('./onboarding/OnboardingPage').then((m) => ({ default: m.OnboardingPage })),
+);
+const PlaceDetailPage = lazy(() =>
+  import('./ask/PlaceDetailPage').then((m) => ({ default: m.PlaceDetailPage })),
+);
+const CapturePage = lazy(() =>
+  import('./capture/CapturePage').then((m) => ({ default: m.CapturePage })),
+);
+const ReviewPage = lazy(() =>
+  import('./review/ReviewPage').then((m) => ({ default: m.ReviewPage })),
+);
+const EvidencePage = lazy(() =>
+  import('./evidence/EvidencePage').then((m) => ({ default: m.EvidencePage })),
+);
+const ReportPage = lazy(() =>
+  import('./report/ReportPage').then((m) => ({ default: m.ReportPage })),
+);
 
 export function App() {
   return (
-    <I18nProvider>
-      <ProfileProvider>
-        <AnnouncerProvider>
-          <BrowserRouter>
-            <AppShell>
-              <Routes>
-                <Route path="/" element={<HomeAskPage />} />
-                <Route path="/onboarding" element={<OnboardingPage />} />
-                <Route path="/places/:placeId" element={<PlaceDetailPage />} />
-                <Route path="/capture" element={<CapturePage />} />
-                <Route path="/review/:auditId" element={<ReviewPage />} />
-                <Route path="/evidence/:entranceId" element={<EvidencePage />} />
-                <Route path="/report/:auditId" element={<ReportPage />} />
-                <Route path="*" element={<Navigate to="/" replace />} />
-              </Routes>
-            </AppShell>
-          </BrowserRouter>
-        </AnnouncerProvider>
-      </ProfileProvider>
-    </I18nProvider>
+    <ThemeProvider>
+      <I18nProvider>
+        <ProfileProvider>
+          <AnnouncerProvider>
+            <AuthProvider>
+              <BrowserRouter>
+                <AppShell>
+                  <Suspense fallback={<LoadingSkeleton variant="place-list" label="Loading screen…" />}>
+                    <Routes>
+                      <Route path="/" element={<HomeAskPage />} />
+                      <Route path="/onboarding" element={<OnboardingPage />} />
+                      <Route path="/places/:placeId" element={<PlaceDetailPage />} />
+                      <Route path="/capture" element={<CapturePage />} />
+                      <Route path="/review/:auditId" element={<ReviewPage />} />
+                      <Route path="/evidence/:entranceId" element={<EvidencePage />} />
+                      <Route path="/report/:auditId" element={<ReportPage />} />
+                      <Route path="*" element={<Navigate to="/" replace />} />
+                    </Routes>
+                  </Suspense>
+                </AppShell>
+              </BrowserRouter>
+            </AuthProvider>
+          </AnnouncerProvider>
+        </ProfileProvider>
+      </I18nProvider>
+    </ThemeProvider>
   );
 }

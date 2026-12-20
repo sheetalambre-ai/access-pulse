@@ -60,29 +60,49 @@ export function VerdictBanner({ verdict, title, compact = false }: VerdictBanner
         borderColor: cfg.border,
         color: cfg.text,
       }}
-      className={`rounded-2xl border-2 ${compact ? 'p-3.5' : 'p-5'}`}
+      className={`rounded-3xl border transition-colors ${compact ? 'p-4' : 'p-6 shadow-xs'}`}
     >
-      <div className="flex items-start gap-3">
-        <Icon className={compact ? 'mt-0.5 h-6 w-6 shrink-0' : 'mt-0.5 h-8 w-8 shrink-0'} aria-hidden="true" />
-        <div className="min-w-0 flex-1">
-          {title && <p className="text-sm font-medium opacity-90">{title}</p>}
-          <p className={compact ? 'text-lg font-bold leading-snug' : 'text-2xl font-extrabold leading-tight'}>
-            {statusLabel}
-          </p>
-          <p className="mt-1 text-base leading-snug">{verdict.oneLineReason}</p>
+      <div className="flex items-start gap-4">
+        <span
+          style={{ backgroundColor: 'var(--ap-surface)', borderColor: cfg.border }}
+          className={`flex shrink-0 items-center justify-center rounded-2xl border shadow-2xs ${
+            compact ? 'h-10 w-10' : 'h-12 w-12'
+          }`}
+          aria-hidden="true"
+        >
+          <Icon className={compact ? 'h-5 w-5' : 'h-6 w-6'} style={{ color: cfg.border }} />
+        </span>
 
-          {(verdict.daysSinceChecked !== null || verdict.isStale) && (
-            <p className="mt-2 inline-flex flex-wrap items-center gap-1.5 text-sm font-semibold">
-              <Clock className="h-4 w-4 shrink-0" aria-hidden="true" />
-              {verdict.isStale ? (
-                <span>{t('staleWarning')}</span>
-              ) : (
-                <span>
-                  {t('checkedOn')} {verdict.daysSinceChecked} {t('daysAgo')}
-                </span>
-              )}
-            </p>
+        <div className="min-w-0 flex-1">
+          {title && (
+            <p className="text-xs font-semibold uppercase tracking-wider opacity-85">{title}</p>
           )}
+          <div className="mt-0.5 flex flex-wrap items-center gap-2.5">
+            <p
+              className={
+                compact
+                  ? 'text-lg font-bold leading-snug tracking-tight'
+                  : 'text-2xl sm:text-3xl font-extrabold leading-tight tracking-tight'
+              }
+            >
+              {statusLabel}
+            </p>
+            {(verdict.daysSinceChecked !== null || verdict.isStale) && (
+              <span className="inline-flex items-center gap-1.5 rounded-full border border-current/20 bg-[var(--ap-surface)]/80 px-3 py-1 text-xs font-semibold">
+                <Clock className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                {verdict.isStale ? (
+                  <span>{t('staleWarning')}</span>
+                ) : (
+                  <span>
+                    {t('checkedOn')} {verdict.daysSinceChecked} {t('daysAgo')}
+                  </span>
+                )}
+              </span>
+            )}
+          </div>
+          <p className={`mt-1.5 leading-relaxed ${compact ? 'text-sm font-medium' : 'text-base font-medium'}`}>
+            {verdict.oneLineReason}
+          </p>
         </div>
       </div>
     </section>

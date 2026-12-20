@@ -88,8 +88,68 @@ export interface Entrance {
   arrivalMode: ArrivalMode;
   location?: GeoPoint;
   dropOffPoint?: GeoPoint;
+  dropOffLandmark?: string;
+  driverNote?: Partial<Record<LanguageCode, string>>;
+  entranceVerified?: boolean;
   latestAuditId?: string;
   latestConfirmedAt?: string;
+}
+
+export const PULSE_STATUSES = [
+  'clear',
+  'blocked_temporarily',
+  'hazard_new',
+  'lift_out',
+] as const;
+export type PulseStatus = (typeof PULSE_STATUSES)[number];
+
+export type PulseReporterRole = 'community' | 'contributor' | 'institution';
+
+export interface AccessPulseCheckIn {
+  pulseId: string;
+  placeId: string;
+  entranceId: string;
+  status: PulseStatus;
+  note?: string;
+  reporterUid?: string;
+  reporterRole: PulseReporterRole;
+  createdAt: string;
+  expiresAt: string;
+}
+
+export interface LivePulseSummary {
+  activeCount: number;
+  consensusStatus: PulseStatus | null;
+  latestNote?: string;
+  latestReportedAt?: string;
+  counts: Record<PulseStatus, number>;
+}
+
+export const REMEDIATION_STATUSES = [
+  'open',
+  'in_progress',
+  'verification_submitted',
+  'verified_fixed',
+] as const;
+export type RemediationStatus = (typeof REMEDIATION_STATUSES)[number];
+
+export interface RemediationCase {
+  remediationId: string;
+  placeId: string;
+  entranceId: string;
+  findingId: string;
+  beforeAuditId: string;
+  beforeFramePath?: string;
+  beforeFrameUrl?: string;
+  status: RemediationStatus;
+  institutionNote?: string;
+  afterAuditId?: string;
+  afterFramePath?: string;
+  afterFrameUrl?: string;
+  updatedByUid?: string;
+  verifiedByUid?: string;
+  createdAt: string;
+  updatedAt: string;
 }
 
 export interface RouteSegment {
@@ -200,6 +260,7 @@ export interface EntranceSummaryCard {
   auditId?: string;
   recordedAt?: string;
   hasVideo: boolean;
+  livePulse?: LivePulseSummary;
 }
 
 export interface PlaceSummaryResponse {
@@ -229,6 +290,7 @@ export interface EntranceDetailResponse {
   positives: PositiveFeature[];
   unclear: string[];
   verdict: VerdictResult;
+  livePulse?: LivePulseSummary;
 }
 
 export interface GuidelineReference {
@@ -268,6 +330,7 @@ export interface InstitutionReport {
     summaryText: string;
   };
   shareUrl: string;
+  remediations?: RemediationCase[];
 }
 
 export interface ApiErrorResponse {

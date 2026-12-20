@@ -1,5 +1,6 @@
 import {
   encodeProfileQuery,
+  type AccessPulseCheckIn,
   type Audit,
   type Entrance,
   type EntranceDetailResponse,
@@ -8,12 +9,69 @@ import {
   type GuidelineReference,
   type InstitutionReport,
   type LanguageCode,
+  type LivePulseSummary,
   type MobilityProfile,
   type Place,
   type PlaceSummaryResponse,
+  type PulseStatus,
+  type RemediationCase,
+  type RemediationStatus,
 } from '@accesspulse/shared';
 
 const BASE = (import.meta.env.VITE_API_BASE_URL as string | undefined) ?? '';
+export const AUTH_STORAGE_KEY = 'accesspulse_auth_v1';
+
+export interface AuthUser {
+  uid: string;
+  email: string;
+  displayName: string;
+}
+
+export interface StoredAuthSession {
+  user: AuthUser;
+  token: string;
+  expiresAt: string;
+}
+
+export function readStoredAuthSession(): StoredAuthSession | null {
+  try {
+    const raw = localStorage.getItem(AUTH_STORAGE_KEY);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw) as Partial<StoredAuthSession>;
+    if (!parsed.token || !parsed.user?.uid || !parsed.user?.email) return null;
+    if (parsed.expiresAt && Date.parse(parsed.expiresAt) <= Date.now()) {
+      localStorage.removeItem(AUTH_STORAGE_KEY);
+      return null;
+    }
+    return {
+      token: parsed.token,
+      expiresAt: parsed.expiresAt ?? '',
+      user: {
+        uid: parsed.user.uid,
+        email: parsed.user.email,
+        displayName: parsed.user.displayName ?? parsed.user.email,
+      },
+    };
+  } catch {
+    return null;
+  }
+}
+
+export function getAuthToken(): string | null {
+  return readStoredAuthSession()?.token ?? null;
+}
+
+export function writeStoredAuthSession(session: StoredAuthSession | null): void {
+  try {
+    if (!session) {
+      localStorage.removeItem(AUTH_STORAGE_KEY);
+    } else {
+      localStorage.setItem(AUTH_STORAGE_KEY, JSON.stringify(session));
+    }
+  } catch {
+    // ignore storage errors
+  }
+}
 
 // In dev, Vite proxies /api and /media to localhost:8080 when BASE is blank or same-origin.
 // If VITE_API_BASE_URL is explicitly provided for production, use it.
@@ -23,13 +81,49 @@ export function apiUrl(path: string): string {
 }
 
 async function fetchJson<T>(path: string, init?: RequestInit): Promise<T> {
-  const res = await fetch(apiUrl(path), init);
+  const session = readStoredAuthSession();
+  const headers = new Headers(init?.headers);
+  if (session?.token && !headers.has('Authorization')) {
+    headers.set('Authorization', `Bearer ${session.token}`);
+  }
+
+  const res = await fetch(apiUrl(path), {
+    ...init,
+    headers,
+  });
   if (!res.ok) {
     const body = await res.json().catch(() => ({}));
     const message = (body as { error?: string }).error ?? `Request failed (${res.status})`;
     throw new Error(message);
   }
   return (await res.json()) as T;
+}
+
+export function registerAccount(input: {
+  email: string;
+  password: string;
+  displayName: string;
+}): Promise<StoredAuthSession> {
+  return fetchJson<StoredAuthSession>('/api/auth/register', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(input),
+  });
+}
+
+export function loginAccount(input: {
+  email: string;
+  password: string;
+}): Promise<StoredAuthSession> {
+  return fetchJson<StoredAuthSession>('/api/auth/login', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(input),
+  });
+}
+
+export function getCurrentUser(): Promise<{ user: AuthUser }> {
+  return fetchJson<{ user: AuthUser }>('/api/auth/me');
 }
 
 export function searchPlaces(query = ''): Promise<{ places: Place[] }> {
@@ -206,6 +300,119 @@ export function saveProfile(
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(profile),
   });
+}
+
+export function getPlacePulses(
+  placeId: string,
+): Promise<{ pulses: AccessPulseCheckIn[]; summaries: Record<string, LivePulseSummary> }> {
+  return fetchJson<{ pulses: AccessPulseCheckIn[]; summaries: Record<string, LivePulseSummary> }>(
+    `/api/places/${encodeURIComponent(placeId)}/pulses`,
+  );
+}
+
+export function submitEntrancePulse(
+  placeId: string,
+  entranceId: string,
+  payload: { status: PulseStatus; note?: string },
+): Promise<{ pulse: AccessPulseCheckIn; livePulse: LivePulseSummary }> {
+  return fetchJson<{ pulse: AccessPulseCheckIn; livePulse: LivePulseSummary }>(
+    `/api/places/${encodeURIComponent(placeId)}/entrances/${encodeURIComponent(entranceId)}/pulses`,
+    {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload),
+    },
+  );
+}
+
+export function updateEntranceMetadata(
+  placeId: string,
+  entranceId: string,
+  payload: Partial<
+    Pick<
+      Entrance,
+      'location' | 'dropOffPoint' | 'dropOffLandmark' | 'driverNote' | 'entranceVerified'
+    >
+  >,
+): Promise<{ entrance: Entrance }> {
+  return fetchJson<{ entrance: Entrance }>(
+    `/api/places/${encodeURIComponent(placeId)}/entrances/${encodeURIComponent(entranceId)}`,
+    {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload),
+    },
+  );
+}
+
+export function getAuditRemediations(
+  auditId: string,
+): Promise<{ remediations: RemediationCase[] }> {
+  return fetchJson<{ remediations: RemediationCase[] }>(
+    `/api/audits/${encodeURIComponent(auditId)}/remediations`,
+  );
+}
+
+export function createRemediation(payload: {
+  findingId: string;
+  beforeAuditId: string;
+  institutionNote?: string;
+}): Promise<{ remediation: RemediationCase }> {
+  return fetchJson<{ remediation: RemediationCase }>('/api/remediations', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(payload),
+  });
+}
+
+export function updateRemediation(
+  remediationId: string,
+  payload: {
+    status: RemediationStatus;
+    institutionNote?: string;
+    afterAuditId?: string;
+  },
+): Promise<{ remediation: RemediationCase }> {
+  return fetchJson<{ remediation: RemediationCase }>(
+    `/api/remediations/${encodeURIComponent(remediationId)}`,
+    {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload),
+    },
+  );
+}
+
+export function uploadRemediationAfterFrame(
+  remediationId: string,
+  photo: File,
+): Promise<{ remediation: RemediationCase; privacyBlurredRegions: number }> {
+  const formData = new FormData();
+  formData.append('photo', photo);
+  return fetchJson<{ remediation: RemediationCase; privacyBlurredRegions: number }>(
+    `/api/remediations/${encodeURIComponent(remediationId)}/after-frame`,
+    {
+      method: 'POST',
+      body: formData,
+    },
+  );
+}
+
+export function analyzeVisionSnapshot(payload: {
+  imageBase64: string;
+  mimeType: 'image/jpeg' | 'image/png' | 'image/webp';
+  language: LanguageCode;
+  profile: MobilityProfile;
+  question?: string;
+}): Promise<{ answerText: string; detectedHazards: string[]; modelId: string }> {
+  return fetchJson<{ answerText: string; detectedHazards: string[]; modelId: string }>(
+    '/api/vision-assist',
+    {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload),
+    },
+  );
 }
 
 export function getHealth(): Promise<{

@@ -5,6 +5,8 @@ import {
   CONTRIBUTOR_VERDICTS,
   POSITIVE_TYPES,
   PROFILE_PRESET_IDS,
+  PULSE_STATUSES,
+  REMEDIATION_STATUSES,
 } from './types.js';
 
 export const MmSsSchema = z
@@ -113,4 +115,45 @@ export const SpeakRequestSchema = z.object({
   text: z.string().min(1).max(1000),
   language: LanguageCodeSchema.default('en'),
   speechRate: z.number().min(0.75).max(1.5).default(1.0),
+});
+
+export const GeoPointSchema = z.object({
+  lat: z.number().finite().min(-90).max(90),
+  lng: z.number().finite().min(-180).max(180),
+});
+
+export const PulseStatusSchema = z.enum(PULSE_STATUSES);
+export const PulseReporterRoleSchema = z.enum(['community', 'contributor', 'institution']);
+
+export const CreatePulseRequestSchema = z.object({
+  status: PulseStatusSchema,
+  note: z.string().trim().max(240).optional(),
+});
+
+export const RemediationStatusSchema = z.enum(REMEDIATION_STATUSES);
+
+export const CreateRemediationRequestSchema = z.object({
+  findingId: z.string().min(1),
+  beforeAuditId: z.string().min(1),
+  institutionNote: z.string().trim().max(500).optional(),
+});
+
+export const UpdateRemediationRequestSchema = z.object({
+  status: RemediationStatusSchema,
+  institutionNote: z.string().trim().max(500).optional(),
+  afterAuditId: z.string().min(1).optional(),
+});
+
+export const DriverNoteMapSchema = z.object({
+  en: z.string().trim().max(300).optional(),
+  hi: z.string().trim().max(300).optional(),
+  mr: z.string().trim().max(300).optional(),
+});
+
+export const EntranceUpdateRequestSchema = z.object({
+  location: GeoPointSchema.optional(),
+  dropOffPoint: GeoPointSchema.optional(),
+  dropOffLandmark: z.string().trim().max(200).optional(),
+  driverNote: DriverNoteMapSchema.optional(),
+  entranceVerified: z.boolean().optional(),
 });

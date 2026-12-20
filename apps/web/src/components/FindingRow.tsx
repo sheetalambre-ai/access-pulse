@@ -1,12 +1,14 @@
+import { ArrowUpRight } from 'lucide-react';
 import type { EnrichedFinding } from '@accesspulse/shared';
 import { useI18n } from '../lib/i18n';
 
 interface FindingRowProps {
   finding: EnrichedFinding;
+  isActive?: boolean;
   onSelect?: (finding: EnrichedFinding) => void;
 }
 
-export function FindingRow({ finding, onSelect }: FindingRowProps) {
+export function FindingRow({ finding, isActive = false, onSelect }: FindingRowProps) {
   const { t } = useI18n();
   const impactBadge =
     finding.impactOnProfile === 'blocks'
@@ -21,13 +23,13 @@ export function FindingRow({ finding, onSelect }: FindingRowProps) {
         <img
           src={finding.frameUrl}
           alt={`Evidence frame at ${finding.start}: ${finding.description}`}
-          className="h-20 w-28 shrink-0 rounded-xl object-cover border border-[var(--ap-border)]"
+          className="h-20 w-28 shrink-0 rounded-2xl border border-[var(--ap-border)] object-cover"
           loading="lazy"
         />
       )}
       <div className="min-w-0 flex-1 text-left">
-        <div className="flex flex-wrap items-center gap-2">
-          <span className="rounded-md bg-[var(--ap-surface-muted)] px-2 py-0.5 text-sm font-bold tabular-nums">
+        <div className="flex flex-wrap items-center gap-1.5">
+          <span className="rounded-full bg-[var(--ap-surface-muted)] px-2.5 py-0.5 text-xs font-bold tabular-nums text-[var(--ap-text)]">
             {finding.start}
           </span>
           <span
@@ -36,34 +38,49 @@ export function FindingRow({ finding, onSelect }: FindingRowProps) {
               color: impactBadge.fg,
               borderColor: impactBadge.border,
             }}
-            className="rounded-md border px-2 py-0.5 text-xs font-bold"
+            className="rounded-full border px-2.5 py-0.5 text-xs font-bold"
           >
             {impactBadge.label}
           </span>
-          <span className="text-xs font-medium text-[var(--ap-text-muted)]">
-            {finding.confidence} confidence
-          </span>
           {finding.estimate && (
-            <span className="rounded-md border border-[var(--ap-border)] px-2 py-0.5 text-xs font-medium">
+            <span className="rounded-full border border-[var(--ap-border)] px-2.5 py-0.5 text-xs font-medium text-[var(--ap-text-muted)]">
               {finding.estimate.isMeasured ? t('measuredTag') : t('estimatedTag')}
             </span>
           )}
+          <span className="text-xs font-medium capitalize text-[var(--ap-text-muted)]">
+            {finding.confidence} conf.
+          </span>
         </div>
-        <p className="mt-1.5 text-base font-medium leading-snug text-[var(--ap-text)]">
+        <p className="mt-1.5 text-base font-semibold leading-snug text-[var(--ap-text)]">
           {finding.description}
         </p>
-        <p className="mt-1 text-sm text-[var(--ap-text-muted)]">{finding.impactReason}</p>
+        <div className="mt-1 flex items-center justify-between gap-2">
+          <p className="text-sm text-[var(--ap-text-muted)]">{finding.impactReason}</p>
+          {onSelect && (
+            <span
+              aria-hidden="true"
+              className="inline-flex shrink-0 items-center gap-0.5 text-xs font-semibold text-[var(--ap-primary)]"
+            >
+              Seek <ArrowUpRight className="h-3.5 w-3.5" />
+            </span>
+          )}
+        </div>
       </div>
     </>
   );
+
+  const activeStyle = isActive
+    ? 'border-[var(--ap-primary)] bg-[var(--ap-primary-soft)]/60 shadow-sm'
+    : 'border-[var(--ap-border)] bg-[var(--ap-surface)]';
 
   if (onSelect) {
     return (
       <button
         type="button"
         onClick={() => onSelect(finding)}
-        aria-label={finding.screenReaderText}
-        className="flex min-h-[56px] w-full items-start gap-3 rounded-2xl border-2 border-[var(--ap-border)] bg-[var(--ap-surface)] p-3 hover:border-[var(--ap-primary)] transition-colors"
+        aria-pressed={isActive}
+        data-selected={isActive ? 'true' : undefined}
+        className={`flex min-h-[56px] w-full items-start gap-3.5 rounded-2xl border p-3.5 transition-all hover:border-[var(--ap-primary)] hover:shadow-xs ${activeStyle}`}
       >
         {content}
       </button>
@@ -71,10 +88,7 @@ export function FindingRow({ finding, onSelect }: FindingRowProps) {
   }
 
   return (
-    <article
-      aria-label={finding.screenReaderText}
-      className="flex items-start gap-3 rounded-2xl border-2 border-[var(--ap-border)] bg-[var(--ap-surface)] p-3"
-    >
+    <article className={`flex items-start gap-3.5 rounded-2xl border p-3.5 ${activeStyle}`}>
       {content}
     </article>
   );

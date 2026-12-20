@@ -24,15 +24,18 @@ export function hasMapsApiKey(): boolean {
   return env.GOOGLE_MAPS_API_KEY.trim().length > 0;
 }
 
-export function getGenAIClient(options?: { beta?: boolean }): GoogleGenAI {
+export function getGenAIClient(options?: {
+  beta?: boolean;
+  apiVersion?: 'v1' | 'v1beta' | 'v1alpha';
+}): GoogleGenAI {
   if (!hasGeminiApiKey()) {
     throw new Error(
       'GEMINI_API_KEY is not configured. Copy .env.example to .env and add your Google AI Studio API key.',
     );
   }
-  const useBeta = options?.beta ?? false;
+  const apiVersion = options?.apiVersion ?? (options?.beta ? 'v1beta' : undefined);
   return new GoogleGenAI({
     apiKey: env.GEMINI_API_KEY,
-    ...(useBeta ? { httpOptions: { apiVersion: 'v1beta' } } : {}),
+    ...(apiVersion ? { httpOptions: { apiVersion } } : {}),
   });
 }

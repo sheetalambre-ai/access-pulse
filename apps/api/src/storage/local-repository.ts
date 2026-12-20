@@ -1,8 +1,16 @@
 import fs from 'node:fs';
 import path from 'node:path';
-import type { Audit, Entrance, Finding, MobilityProfile, Place } from '@accesspulse/shared';
+import type {
+  AccessPulseCheckIn,
+  Audit,
+  Entrance,
+  Finding,
+  MobilityProfile,
+  Place,
+  RemediationCase,
+} from '@accesspulse/shared';
 import { env } from '../config/env.js';
-import type { DataRepository } from './types.js';
+import type { DataRepository, StoredUserAccount } from './types.js';
 
 interface LocalStoreShape {
   places: Record<string, Place>;
@@ -10,6 +18,9 @@ interface LocalStoreShape {
   audits: Record<string, Audit>;
   findings: Record<string, Finding>;
   profiles: Record<string, MobilityProfile>;
+  users: Record<string, StoredUserAccount>;
+  pulses: Record<string, AccessPulseCheckIn>;
+  remediations: Record<string, RemediationCase>;
 }
 
 interface FixturePlacesFile {
@@ -33,6 +44,9 @@ export function buildSeededStore(): LocalStoreShape {
     audits: {},
     findings: {},
     profiles: {},
+    users: {},
+    pulses: {},
+    remediations: {},
   };
 
   for (const place of fixture.places) store.places[place.placeId] = place;
@@ -53,12 +67,31 @@ export class LocalJsonRepository implements DataRepository {
 
     if (fs.existsSync(this.storePath)) {
       const raw = fs.readFileSync(this.storePath, 'utf-8');
-      this.store = JSON.parse(raw) as LocalStoreShape;
+      const parsed = JSON.parse(raw) as Partial<LocalStoreShape>;
+      this.store = {
+        places: parsed.places ?? {},
+        entrances: parsed.entrances ?? {},
+        audits: parsed.audits ?? {},
+        findings: parsed.findings ?? {},
+        profiles: parsed.profiles ?? {},
+        users: parsed.users ?? {},
+        pulses: parsed.pulses ?? {},
+        remediations: parsed.remediations ?? {},
+      };
     } else if (seedIfMissing) {
       this.store = buildSeededStore();
       this.persist();
     } else {
-      this.store = { places: {}, entrances: {}, audits: {}, findings: {}, profiles: {} };
+      this.store = {
+        places: {},
+        entrances: {},
+        audits: {},
+        findings: {},
+        profiles: {},
+        users: {},
+        pulses: {},
+        remediations: {},
+      };
     }
   }
 
@@ -124,6 +157,25 @@ export class LocalJsonRepository implements DataRepository {
     return audit;
   }
 
+  async failStaleAnalyzingAudits(errorMessage: string): Promise<number> {
+    let count = 0;
+    for (const audit of Object.values(this.store.audits)) {
+      if (audit.status === 'analyzing') {
+        this.store.audits[audit.auditId] = {
+          ...audit,
+          status: 'failed',
+          progressStage: 'failed',
+          errorMessage,
+        };
+        count += 1;
+      }
+    }
+    if (count > 0) {
+      this.persist();
+    }
+    return count;
+  }
+
   async listFindingsByAudit(auditId: string): Promise<Finding[]> {
     return Object.values(this.store.findings)
       .filter((f) => f.auditId === auditId)
@@ -153,5 +205,69 @@ export class LocalJsonRepository implements DataRepository {
     this.store.profiles[uid] = saved;
     this.persist();
     return saved;
+  }
+
+  async getUserByEmail(email: string): Promise<StoredUserAccount | null> {
+    const norm = email.trim().toLowerCase();
+    const match = Object.values(this.store.users).find((u) => u.email.toLowerCase() === norm);
+    return match ?? null;
+  }
+
+  async getUserByUid(uid: string): Promise<StoredUserAccount | null> {
+    return this.store.users[uid] ?? null;
+  }
+
+  async createUser(user: StoredUserAccount): Promise<StoredUserAccount> {
+    this.store.users[user.uid] = user;
+    this.persist();
+    return user;
+  }
+
+  async createPulse(pulse: AccessPulseCheckIn): Promise<AccessPulseCheckIn> {
+    this.store.pulses[pulse.pulseId] = pulse;
+    this.persist();
+    return pulse;
+  }
+
+  async listActivePulsesByPlace(
+    placeId: string,
+    nowIso: string = new Date().toISOString(),
+  ): Promise<AccessPulseCheckIn[]> {
+    const cutoffMs = Date.parse(nowIso);
+    return Object.values(this.store.pulses)
+      .filter((p) => p.placeId === placeId && Date.parse(p.expiresAt) > cutoffMs)
+      .sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+  }
+
+  async listActivePulsesByEntrance(
+    entranceId: string,
+    nowIso: string = new Date().toISOString(),
+  ): Promise<AccessPulseCheckIn[]> {
+    const cutoffMs = Date.parse(nowIso);
+    return Object.values(this.store.pulses)
+      .filter((p) => p.entranceId === entranceId && Date.parse(p.expiresAt) > cutoffMs)
+      .sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+  }
+
+  async createRemediation(rem: RemediationCase): Promise<RemediationCase> {
+    this.store.remediations[rem.remediationId] = rem;
+    this.persist();
+    return rem;
+  }
+
+  async getRemediation(remediationId: string): Promise<RemediationCase | null> {
+    return this.store.remediations[remediationId] ?? null;
+  }
+
+  async upsertRemediation(rem: RemediationCase): Promise<RemediationCase> {
+    this.store.remediations[rem.remediationId] = rem;
+    this.persist();
+    return rem;
+  }
+
+  async listRemediationsByAudit(beforeAuditId: string): Promise<RemediationCase[]> {
+    return Object.values(this.store.remediations)
+      .filter((r) => r.beforeAuditId === beforeAuditId)
+      .sort((a, b) => a.createdAt.localeCompare(b.createdAt));
   }
 }

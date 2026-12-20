@@ -1,54 +1,311 @@
-import type { Audit, Entrance, Finding, MobilityProfile, Place } from '@accesspulse/shared';
-import type { DataRepository } from './types.js';
-
-const NOT_CONFIGURED_MSG =
-  'Firestore repository is not yet wired. Set STORAGE_MODE=local for local development, or configure GCP credentials and complete this adapter (Agent B).';
+import type {
+  AccessPulseCheckIn,
+  Audit,
+  Entrance,
+  Finding,
+  MobilityProfile,
+  Place,
+  RemediationCase,
+} from '@accesspulse/shared';
+import type { Firestore } from '@google-cloud/firestore';
+import { env } from '../config/env.js';
+import type { DataRepository, StoredUserAccount } from './types.js';
 
 /**
- * Typed GCP Firestore stub matching the frozen schema in docs/api.md.
- * Implemented by Agent B once local workflow passes and GCP project is ready.
+ * Lazy-loaded GCP Firestore repository matching the frozen schema in docs/api.md:
+ * - places/{placeId}
+ * - places/{placeId}/entrances/{entranceId}
+ * - pulses/{pulseId}
+ * - remediations/{remediationId}
+ * - audits/{auditId}
+ * - audits/{auditId}/findings/{findingId}
+ * - profiles/{uid}
+ * - users/{uid}
+ *
+ * Uses dynamic import so STORAGE_MODE=local never initializes @google-cloud/firestore.
  */
 export class FirestoreRepository implements DataRepository {
-  async searchPlaces(_query?: string): Promise<Place[]> {
-    throw new Error(NOT_CONFIGURED_MSG);
+  private dbPromise: Promise<Firestore> | null = null;
+  private readonly projectId?: string;
+
+  constructor(options?: { projectId?: string; firestoreInstance?: Firestore }) {
+    this.projectId =
+      options?.projectId ?? (env.GCP_PROJECT_ID || env.FIREBASE_PROJECT_ID || undefined);
+    if (options?.firestoreInstance) {
+      this.dbPromise = Promise.resolve(options.firestoreInstance);
+    }
   }
-  async getPlace(_placeId: string): Promise<Place | null> {
-    throw new Error(NOT_CONFIGURED_MSG);
+
+  private getDb(): Promise<Firestore> {
+    if (!this.dbPromise) {
+      this.dbPromise = import('@google-cloud/firestore').then(({ Firestore: FirestoreCtor }) => {
+        return new FirestoreCtor({
+          ...(this.projectId ? { projectId: this.projectId } : {}),
+          ignoreUndefinedProperties: true,
+        });
+      });
+    }
+    return this.dbPromise;
   }
-  async upsertPlace(_place: Place): Promise<Place> {
-    throw new Error(NOT_CONFIGURED_MSG);
+
+  // Places
+  async searchPlaces(query?: string): Promise<Place[]> {
+    const db = await this.getDb();
+    const snap = await db.collection('places').get();
+    const all = snap.docs.map((d) => d.data() as Place);
+    if (!query || !query.trim()) return all;
+    const q = query.trim().toLowerCase();
+    return all.filter(
+      (p) =>
+        p.name.toLowerCase().includes(q) ||
+        p.formattedAddress.toLowerCase().includes(q) ||
+        (p.category ?? '').toLowerCase().includes(q),
+    );
   }
-  async listEntrancesByPlace(_placeId: string): Promise<Entrance[]> {
-    throw new Error(NOT_CONFIGURED_MSG);
+
+  async getPlace(placeId: string): Promise<Place | null> {
+    const db = await this.getDb();
+    const doc = await db.collection('places').doc(placeId).get();
+    return doc.exists ? (doc.data() as Place) : null;
   }
-  async getEntrance(_entranceId: string): Promise<Entrance | null> {
-    throw new Error(NOT_CONFIGURED_MSG);
+
+  async upsertPlace(place: Place): Promise<Place> {
+    const db = await this.getDb();
+    await db.collection('places').doc(place.placeId).set(place, { merge: true });
+    return place;
   }
-  async upsertEntrance(_entrance: Entrance): Promise<Entrance> {
-    throw new Error(NOT_CONFIGURED_MSG);
+
+  // Entrances
+  async listEntrancesByPlace(placeId: string): Promise<Entrance[]> {
+    const db = await this.getDb();
+    const snap = await db.collection('places').doc(placeId).collection('entrances').get();
+    return snap.docs.map((d) => d.data() as Entrance);
   }
-  async getAudit(_auditId: string): Promise<Audit | null> {
-    throw new Error(NOT_CONFIGURED_MSG);
+
+  async getEntrance(entranceId: string): Promise<Entrance | null> {
+    const db = await this.getDb();
+    try {
+      const snap = await db
+        .collectionGroup('entrances')
+        .where('entranceId', '==', entranceId)
+        .limit(1)
+        .get();
+      const doc = snap.docs[0];
+      return doc ? (doc.data() as Entrance) : null;
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : String(err);
+      if (!/index|FAILED_PRECONDITION/i.test(msg)) throw err;
+      // Zero-index fallback when Firestore COLLECTION_GROUP_ASC index is not deployed yet
+      const placesSnap = await db.collection('places').get();
+      const checks = await Promise.all(
+        placesSnap.docs.map((p) =>
+          db.collection('places').doc(p.id).collection('entrances').doc(entranceId).get(),
+        ),
+      );
+      const hit = checks.find((c) => c.exists);
+      return hit ? (hit.data() as Entrance) : null;
+    }
   }
-  async listAuditsByEntrance(_entranceId: string): Promise<Audit[]> {
-    throw new Error(NOT_CONFIGURED_MSG);
+
+  async upsertEntrance(entrance: Entrance): Promise<Entrance> {
+    const db = await this.getDb();
+    await db
+      .collection('places')
+      .doc(entrance.placeId)
+      .collection('entrances')
+      .doc(entrance.entranceId)
+      .set(entrance, { merge: true });
+    return entrance;
   }
-  async upsertAudit(_audit: Audit): Promise<Audit> {
-    throw new Error(NOT_CONFIGURED_MSG);
+
+  // Audits
+  async getAudit(auditId: string): Promise<Audit | null> {
+    const db = await this.getDb();
+    const doc = await db.collection('audits').doc(auditId).get();
+    return doc.exists ? (doc.data() as Audit) : null;
   }
-  async listFindingsByAudit(_auditId: string): Promise<Finding[]> {
-    throw new Error(NOT_CONFIGURED_MSG);
+
+  async listAuditsByEntrance(entranceId: string): Promise<Audit[]> {
+    const db = await this.getDb();
+    const snap = await db.collection('audits').where('entranceId', '==', entranceId).get();
+    return snap.docs
+      .map((d) => d.data() as Audit)
+      .sort((a, b) => b.recordedAt.localeCompare(a.recordedAt));
   }
-  async getFinding(_findingId: string): Promise<Finding | null> {
-    throw new Error(NOT_CONFIGURED_MSG);
+
+  async upsertAudit(audit: Audit): Promise<Audit> {
+    const db = await this.getDb();
+    await db.collection('audits').doc(audit.auditId).set(audit, { merge: true });
+    return audit;
   }
-  async upsertFinding(_finding: Finding): Promise<Finding> {
-    throw new Error(NOT_CONFIGURED_MSG);
+
+  async failStaleAnalyzingAudits(errorMessage: string): Promise<number> {
+    const db = await this.getDb();
+    const snap = await db.collection('audits').where('status', '==', 'analyzing').get();
+    let count = 0;
+    for (const doc of snap.docs) {
+      const data = doc.data() as Audit;
+      await db
+        .collection('audits')
+        .doc(data.auditId)
+        .set(
+          {
+            ...data,
+            status: 'failed',
+            progressStage: 'failed',
+            errorMessage,
+          },
+          { merge: true },
+        );
+      count += 1;
+    }
+    return count;
   }
-  async getProfile(_uid: string): Promise<MobilityProfile | null> {
-    throw new Error(NOT_CONFIGURED_MSG);
+
+  // Findings
+  async listFindingsByAudit(auditId: string): Promise<Finding[]> {
+    const db = await this.getDb();
+    const snap = await db.collection('audits').doc(auditId).collection('findings').get();
+    return snap.docs
+      .map((d) => d.data() as Finding)
+      .sort((a, b) => a.startSeconds - b.startSeconds);
   }
-  async saveProfile(_uid: string, _profile: MobilityProfile): Promise<MobilityProfile> {
-    throw new Error(NOT_CONFIGURED_MSG);
+
+  async getFinding(findingId: string): Promise<Finding | null> {
+    const db = await this.getDb();
+    try {
+      const snap = await db
+        .collectionGroup('findings')
+        .where('findingId', '==', findingId)
+        .limit(1)
+        .get();
+      const doc = snap.docs[0];
+      return doc ? (doc.data() as Finding) : null;
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : String(err);
+      if (!/index|FAILED_PRECONDITION/i.test(msg)) throw err;
+      // Zero-index fallback when Firestore COLLECTION_GROUP_ASC index is not deployed yet
+      const auditsSnap = await db.collection('audits').get();
+      const checks = await Promise.all(
+        auditsSnap.docs.map((a) =>
+          db.collection('audits').doc(a.id).collection('findings').doc(findingId).get(),
+        ),
+      );
+      const hit = checks.find((c) => c.exists);
+      return hit ? (hit.data() as Finding) : null;
+    }
+  }
+
+  async upsertFinding(finding: Finding): Promise<Finding> {
+    const db = await this.getDb();
+    await db
+      .collection('audits')
+      .doc(finding.auditId)
+      .collection('findings')
+      .doc(finding.findingId)
+      .set(finding, { merge: true });
+    return finding;
+  }
+
+  // Profiles
+  async getProfile(uid: string): Promise<MobilityProfile | null> {
+    const db = await this.getDb();
+    const doc = await db.collection('profiles').doc(uid).get();
+    return doc.exists ? (doc.data() as MobilityProfile) : null;
+  }
+
+  async saveProfile(uid: string, profile: MobilityProfile): Promise<MobilityProfile> {
+    const db = await this.getDb();
+    const saved: MobilityProfile = {
+      ...profile,
+      uid,
+      updatedAt: new Date().toISOString(),
+    };
+    await db.collection('profiles').doc(uid).set(saved, { merge: true });
+    return saved;
+  }
+
+  // Users
+  async getUserByEmail(email: string): Promise<StoredUserAccount | null> {
+    const db = await this.getDb();
+    const norm = email.trim().toLowerCase();
+    const snap = await db.collection('users').where('email', '==', norm).get();
+    const doc = snap.docs[0];
+    return doc ? (doc.data() as StoredUserAccount) : null;
+  }
+
+  async getUserByUid(uid: string): Promise<StoredUserAccount | null> {
+    const db = await this.getDb();
+    const doc = await db.collection('users').doc(uid).get();
+    return doc.exists ? (doc.data() as StoredUserAccount) : null;
+  }
+
+  async createUser(user: StoredUserAccount): Promise<StoredUserAccount> {
+    const db = await this.getDb();
+    await db.collection('users').doc(user.uid).set(user, { merge: true });
+    return user;
+  }
+
+  // Pulses (filtered & sorted in memory to avoid composite index blockers on fresh Firestore)
+  async createPulse(pulse: AccessPulseCheckIn): Promise<AccessPulseCheckIn> {
+    const db = await this.getDb();
+    await db.collection('pulses').doc(pulse.pulseId).set(pulse, { merge: true });
+    return pulse;
+  }
+
+  async listActivePulsesByPlace(
+    placeId: string,
+    nowIso: string = new Date().toISOString(),
+  ): Promise<AccessPulseCheckIn[]> {
+    const db = await this.getDb();
+    const cutoffMs = Date.parse(nowIso);
+    const snap = await db.collection('pulses').where('placeId', '==', placeId).get();
+    return snap.docs
+      .map((d) => d.data() as AccessPulseCheckIn)
+      .filter((p) => Date.parse(p.expiresAt) > cutoffMs)
+      .sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+  }
+
+  async listActivePulsesByEntrance(
+    entranceId: string,
+    nowIso: string = new Date().toISOString(),
+  ): Promise<AccessPulseCheckIn[]> {
+    const db = await this.getDb();
+    const cutoffMs = Date.parse(nowIso);
+    const snap = await db.collection('pulses').where('entranceId', '==', entranceId).get();
+    return snap.docs
+      .map((d) => d.data() as AccessPulseCheckIn)
+      .filter((p) => Date.parse(p.expiresAt) > cutoffMs)
+      .sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+  }
+
+  // Remediations (sorted in memory to avoid composite index requirements)
+  async createRemediation(rem: RemediationCase): Promise<RemediationCase> {
+    const db = await this.getDb();
+    await db.collection('remediations').doc(rem.remediationId).set(rem, { merge: true });
+    return rem;
+  }
+
+  async getRemediation(remediationId: string): Promise<RemediationCase | null> {
+    const db = await this.getDb();
+    const doc = await db.collection('remediations').doc(remediationId).get();
+    return doc.exists ? (doc.data() as RemediationCase) : null;
+  }
+
+  async upsertRemediation(rem: RemediationCase): Promise<RemediationCase> {
+    const db = await this.getDb();
+    await db.collection('remediations').doc(rem.remediationId).set(rem, { merge: true });
+    return rem;
+  }
+
+  async listRemediationsByAudit(beforeAuditId: string): Promise<RemediationCase[]> {
+    const db = await this.getDb();
+    const snap = await db
+      .collection('remediations')
+      .where('beforeAuditId', '==', beforeAuditId)
+      .get();
+    return snap.docs
+      .map((d) => d.data() as RemediationCase)
+      .sort((a, b) => a.createdAt.localeCompare(b.createdAt));
   }
 }

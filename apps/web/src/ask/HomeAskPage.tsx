@@ -1,115 +1,251 @@
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { Mic, Search, ChevronRight, MapPin } from 'lucide-react';
+import {
+  Search,
+  ArrowUpRight,
+  MapPin,
+  Map,
+  Building2,
+  Hospital,
+  TrainFront,
+  Accessibility,
+  Sparkles,
+} from 'lucide-react';
 import type { Place } from '@accesspulse/shared';
 import { searchPlaces } from '../lib/api';
 import { useI18n } from '../lib/i18n';
 import { StatusCard } from '../components/StatusCard';
+import { LoadingSkeleton } from '../components/LoadingSkeleton';
+import { PlacesOverviewMap } from '../components/EntranceWayfindingMap';
+import { AccessPulseExplainer } from '../components/AccessPulseExplainer';
+import { VoiceAskPanel } from './VoiceAskPanel';
+import { ASK_STRINGS } from './strings';
+
+function categoryIcon(category?: string) {
+  const c = (category ?? '').toLowerCase();
+  if (c.includes('hospital') || c.includes('clinic')) return Hospital;
+  if (c.includes('metro') || c.includes('station') || c.includes('transit')) return TrainFront;
+  return Building2;
+}
 
 /**
- * Screen 2 — Home Ask (Foundation Shell · Owner: Agent C)
- * Live voice streaming & push-to-talk fallback will plug into the mic button.
+ * Screen 2 — Home Ask
+ * Gemini-inspired conversational companion stage, destination search,
+ * interactive Pune wayfinding map, and responsive multi-column place grid.
  */
 export function HomeAskPage() {
-  const { t } = useI18n();
+  const { language, t } = useI18n();
+  const copy = ASK_STRINGS[language];
+
   const [query, setQuery] = useState('');
   const [places, setPlaces] = useState<Place[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [showMap, setShowMap] = useState(false);
+
+  const fetchPlaces = useCallback(
+    async (searchText: string) => {
+      setLoading(true);
+      setError(null);
+      try {
+        const res = await searchPlaces(searchText);
+        setPlaces(res.places);
+      } catch (err) {
+        setError(err instanceof Error ? err.message : copy.apiErrorTitle);
+      } finally {
+        setLoading(false);
+      }
+    },
+    [copy.apiErrorTitle],
+  );
 
   useEffect(() => {
-    let active = true;
-    setLoading(true);
-    setError(null);
-    searchPlaces(query)
-      .then((res) => {
-        if (active) setPlaces(res.places);
-      })
-      .catch((err) => {
-        if (active) setError(err instanceof Error ? err.message : 'Unable to load places');
-      })
-      .finally(() => {
-        if (active) setLoading(false);
-      });
-    return () => {
-      active = false;
-    };
-  }, [query]);
+    const timer = window.setTimeout(
+      () => {
+        void fetchPlaces(query);
+      },
+      query ? 180 : 0,
+    );
+    return () => window.clearTimeout(timer);
+  }, [query, fetchPlaces]);
 
   return (
-    <div className="space-y-6">
-      <section className="space-y-4 text-center">
-        <div>
-          <h1 className="text-3xl font-extrabold tracking-tight">{t('askHeroTitle')}</h1>
-          <p className="mt-1 text-base text-[var(--ap-text-muted)]">{t('askHeroSubtitle')}</p>
+    <div className="space-y-7 pb-6 sm:space-y-8">
+      {/* Gemini-style Conversational Hero Stage */}
+      <section className="mx-auto max-w-3xl space-y-4 pt-0.5 sm:space-y-5 sm:pt-1">
+        <div className="ap-animate-fade-up space-y-2 text-center">
+          <p className="inline-flex items-center gap-1.5 rounded-full border border-[var(--ap-primary)]/20 bg-[var(--ap-primary-soft)] px-3.5 py-1 text-xs font-bold tracking-wide text-[var(--ap-primary)]">
+            <Sparkles className="h-3.5 w-3.5" aria-hidden="true" />
+            <span>AI Accessibility Companion</span>
+          </p>
+          <h1 className="text-3xl font-extrabold tracking-tight text-[var(--ap-text)] sm:text-4xl lg:text-[2.5rem] lg:leading-[1.15]">
+            <span className="ap-text-gradient ap-gradient-animated">{t('askHeroTitle')}</span>
+          </h1>
+          <p className="mx-auto max-w-xl text-sm text-[var(--ap-text-muted)] sm:text-base">
+            {t('askHeroSubtitle')}
+          </p>
         </div>
 
-        <button
-          type="button"
-          aria-label={t('micButtonLabel')}
-          onClick={() => undefined}
-          className="mx-auto flex h-28 w-28 flex-col items-center justify-center rounded-full border-4 border-[var(--ap-primary)] bg-[var(--ap-primary)] text-[var(--ap-primary-fg)] shadow-lg transition-transform active:scale-95"
-        >
-          <Mic className="h-10 w-10" aria-hidden="true" />
-        </button>
-        <p className="text-xs font-medium text-[var(--ap-text-muted)]">{t('micPlaceholderNote')}</p>
+        <div className="ap-animate-fade-up ap-stagger-1">
+          <VoiceAskPanel />
+        </div>
       </section>
 
-      <section aria-label="Search destinations" className="relative">
-        <label htmlFor="place-search" className="sr-only">
-          {t('searchPlaceholder')}
-        </label>
-        <Search
-          className="pointer-events-none absolute left-4 top-1/2 h-5 w-5 -translate-y-1/2 text-[var(--ap-text-muted)]"
-          aria-hidden="true"
-        />
-        <input
-          id="place-search"
-          type="search"
-          value={query}
-          onChange={(e) => setQuery(e.target.value)}
-          placeholder={t('searchPlaceholder')}
-          className="min-h-[56px] w-full rounded-2xl border-2 border-[var(--ap-border-strong)] bg-[var(--ap-surface)] pl-12 pr-4 text-base text-[var(--ap-text)] placeholder:text-[var(--ap-text-muted)]"
-        />
-      </section>
+      {/* First-time Friendly "What is Access + Pulse?" Explainer */}
+      <AccessPulseExplainer />
 
-      <section aria-labelledby="recent-heading" className="space-y-3">
-        <h2 id="recent-heading" className="text-lg font-bold">
-          {t('recentPlaces')}
-        </h2>
+      {/* Destination Explorer & Responsive Grid */}
+      <section aria-labelledby="recent-heading" className="ap-animate-fade-up ap-stagger-3 space-y-5">
+        <div className="flex flex-col gap-3 border-t border-[var(--ap-border)] pt-5 lg:flex-row lg:items-center lg:justify-between">
+          <div className="flex flex-wrap items-center gap-2.5">
+            <h2
+              id="recent-heading"
+              className="text-xl font-bold tracking-tight text-[var(--ap-text)] sm:text-2xl"
+            >
+              {t('recentPlaces')}
+            </h2>
+            {!loading && places.length > 0 && (
+              <span className="rounded-full bg-[var(--ap-surface-muted)] px-2.5 py-0.5 text-xs font-semibold text-[var(--ap-text-muted)]">
+                {places.length}
+              </span>
+            )}
+          </div>
 
-        {loading && (
-          <p role="status" className="py-4 text-base text-[var(--ap-text-muted)]">
-            Loading places…
-          </p>
-        )}
+          <div className="flex flex-col gap-2.5 sm:flex-row sm:items-center">
+            <div className="relative flex-1 sm:w-80 lg:w-96">
+              <label htmlFor="place-search" className="sr-only">
+                {t('searchPlaceholder')}
+              </label>
+              <Search
+                className="pointer-events-none absolute left-4 top-1/2 h-4 w-4 -translate-y-1/2 text-[var(--ap-text-muted)]"
+                aria-hidden="true"
+              />
+              <input
+                id="place-search"
+                type="search"
+                value={query}
+                onChange={(e) => setQuery(e.target.value)}
+                placeholder={t('searchPlaceholder')}
+                className="min-h-[48px] w-full rounded-full border border-[var(--ap-border-strong)] bg-[var(--ap-surface)] pl-11 pr-4 text-sm text-[var(--ap-text)] shadow-[var(--ap-shadow-xs)] transition-colors placeholder:text-[var(--ap-text-muted)] focus:border-[var(--ap-primary)] sm:text-base"
+              />
+            </div>
 
-        {error && <StatusCard title="Could not reach API" description={error} />}
+            {places.length > 0 && (
+              <button
+                type="button"
+                aria-expanded={showMap}
+                onClick={() => setShowMap((v) => !v)}
+                className={`inline-flex min-h-[48px] shrink-0 items-center justify-center gap-2 rounded-full border px-4 text-sm font-semibold transition-colors ${
+                  showMap
+                    ? 'border-[var(--ap-primary)] bg-[var(--ap-primary)] text-[var(--ap-primary-fg)] shadow-[var(--ap-shadow-sm)]'
+                    : 'border-[var(--ap-border-strong)] bg-[var(--ap-surface)] text-[var(--ap-text)] hover:border-[var(--ap-primary)]'
+                }`}
+              >
+                <Map className="h-4 w-4" aria-hidden="true" />
+                <span>{showMap ? 'Hide map' : 'Map view'}</span>
+              </button>
+            )}
+          </div>
+        </div>
 
-        {!loading && !error && places.length === 0 && (
+        {loading && <LoadingSkeleton variant="place-list" label={copy.loadingPlaces} />}
+
+        {error && (
           <StatusCard
-            title="No matching places yet"
-            description="Try another search term or film a short route video from the Capture tab."
+            tone="error"
+            title={copy.apiErrorTitle}
+            description={error}
+            onRetry={() => void fetchPlaces(query)}
           />
         )}
 
-        <ul className="space-y-2.5">
-          {places.map((place) => (
-            <li key={place.placeId}>
-              <Link
-                to={`/places/${place.placeId}`}
-                className="flex min-h-[72px] items-center gap-3 rounded-2xl border-2 border-[var(--ap-border)] bg-[var(--ap-surface)] p-4 hover:border-[var(--ap-primary)] transition-colors"
-              >
-                <MapPin className="h-6 w-6 shrink-0 text-[var(--ap-primary)]" aria-hidden="true" />
-                <div className="min-w-0 flex-1">
-                  <p className="text-base font-bold leading-snug text-[var(--ap-text)]">{place.name}</p>
-                  <p className="truncate text-sm text-[var(--ap-text-muted)]">{place.formattedAddress}</p>
-                </div>
-                <ChevronRight className="h-5 w-5 shrink-0 text-[var(--ap-text-muted)]" aria-hidden="true" />
-              </Link>
-            </li>
-          ))}
-        </ul>
+        {!loading && !error && places.length === 0 && (
+          <StatusCard
+            icon={<MapPin className="h-8 w-8" />}
+            title={copy.noPlacesTitle}
+            description={copy.noPlacesDesc}
+          />
+        )}
+
+        {!loading && !error && places.length > 0 && (
+          <div
+            className={
+              showMap
+                ? 'grid grid-cols-1 items-start gap-6 lg:grid-cols-12'
+                : 'block'
+            }
+          >
+            {showMap && (
+              <div className="lg:sticky lg:top-24 lg:col-span-5">
+                <PlacesOverviewMap places={places} />
+              </div>
+            )}
+
+            <ul
+              className={`grid gap-4 ${
+                showMap
+                  ? 'grid-cols-1 sm:grid-cols-2 lg:col-span-7'
+                  : 'grid-cols-1 md:grid-cols-2 lg:grid-cols-3'
+              }`}
+            >
+              {places.map((place, idx) => {
+                const Icon = categoryIcon(place.category);
+                const mapsWheelchair =
+                  place.googleAccessibilityOptions.wheelchairAccessibleEntrance;
+                return (
+                  <li
+                    key={place.placeId}
+                    className="ap-animate-fade-up h-full"
+                    style={{ animationDelay: `${Math.min(idx, 5) * 55}ms` }}
+                  >
+                    <Link
+                      to={`/places/${place.placeId}`}
+                      className="ap-card ap-card-interactive group flex h-full min-h-[120px] flex-col justify-between gap-4 p-5"
+                    >
+                      <div className="flex items-start justify-between gap-3">
+                        <span
+                          className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-[var(--ap-primary-soft)] text-[var(--ap-primary)] transition-transform group-hover:scale-105"
+                          aria-hidden="true"
+                        >
+                          <Icon className="h-5 w-5" />
+                        </span>
+                        <span
+                          aria-hidden="true"
+                          className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-[var(--ap-surface-muted)] text-[var(--ap-text-muted)] transition-colors group-hover:bg-[var(--ap-primary-soft)] group-hover:text-[var(--ap-primary)]"
+                        >
+                          <ArrowUpRight className="h-4 w-4" />
+                        </span>
+                      </div>
+
+                      <div className="min-w-0 space-y-1">
+                        <p className="text-base font-bold leading-snug text-[var(--ap-text)] sm:text-lg">
+                          {place.name}
+                        </p>
+                        <p className="line-clamp-2 text-sm text-[var(--ap-text-muted)]">
+                          {place.formattedAddress}
+                        </p>
+                      </div>
+
+                      <div className="flex flex-wrap items-center gap-1.5 pt-1">
+                        {place.category && (
+                          <span className="rounded-full bg-[var(--ap-surface-muted)] px-2.5 py-0.5 text-xs font-semibold text-[var(--ap-text-muted)]">
+                            {place.category}
+                          </span>
+                        )}
+                        {mapsWheelchair === true && (
+                          <span className="inline-flex items-center gap-1 rounded-full border border-[var(--ap-border)] px-2.5 py-0.5 text-xs font-medium text-[var(--ap-text-muted)]">
+                            <Accessibility className="h-3 w-3" aria-hidden="true" />
+                            <span>Maps listed</span>
+                          </span>
+                        )}
+                      </div>
+                    </Link>
+                  </li>
+                );
+              })}
+            </ul>
+          </div>
+        )}
       </section>
     </div>
   );

@@ -7,8 +7,11 @@ import multipart from '@fastify/multipart';
 import fastifyStatic from '@fastify/static';
 import { env } from './config/env.js';
 import { createStorageBundle } from './storage/index.js';
+import { authRoutes } from './routes/auth.js';
 import { healthRoutes } from './routes/health.js';
 import { placesRoutes } from './routes/places.js';
+import { pulsesRoutes } from './routes/pulses.js';
+import { remediationsRoutes } from './routes/remediations.js';
 import { auditsRoutes } from './routes/audits.js';
 import { voiceRoutes } from './routes/voice.js';
 import { profilesRoutes } from './routes/profiles.js';
@@ -16,6 +19,7 @@ import { profilesRoutes } from './routes/profiles.js';
 export interface BuildServerOptions {
   dataDir?: string;
   logger?: boolean;
+  allowedOrigins?: string[];
 }
 
 export async function buildServer(options: BuildServerOptions = {}): Promise<FastifyInstance> {
@@ -23,9 +27,54 @@ export async function buildServer(options: BuildServerOptions = {}): Promise<Fas
     logger: options.logger ?? env.NODE_ENV !== 'test',
   });
 
+  const allowedOrigins = new Set(
+    (options.allowedOrigins ?? env.ALLOWED_ORIGINS).map((o) => o.trim().replace(/\/$/, '')),
+  );
+
+  const getRequestHost = (headers: Record<string, string | string[] | undefined>): string | undefined => {
+    const fwd = headers['x-forwarded-host'];
+    const raw = (Array.isArray(fwd) ? fwd[0] : fwd) ?? (Array.isArray(headers.host) ? headers.host[0] : headers.host);
+    if (!raw) return undefined;
+    return raw.split(',')[0]?.trim().toLowerCase() || undefined;
+  };
+
+  const isOriginPermitted = (originHeader?: string, reqHost?: string): boolean => {
+    if (!originHeader) return true; // Same-origin GET or server-to-server / CLI calls
+    const normalized = originHeader.trim().replace(/\/$/, '');
+    if (allowedOrigins.has(normalized)) return true;
+    if (reqHost) {
+      try {
+        if (new URL(normalized).host.toLowerCase() === reqHost) {
+          return true;
+        }
+      } catch {
+        return false;
+      }
+    }
+    return false;
+  };
+
   await app.register(cors, {
-    origin: true,
-    methods: ['GET', 'POST', 'PUT', 'DELETE', 'OPTIONS'],
+    delegator: (req, cb) => {
+      const reqHost = getRequestHost(req.headers);
+      cb(null, {
+        origin: isOriginPermitted(req.headers.origin, reqHost),
+        credentials: true,
+        methods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'],
+        allowedHeaders: ['Content-Type', 'Authorization'],
+      });
+    },
+  });
+
+  // Block cross-origin API calls from disallowed websites even for simple POST requests
+  app.addHook('onRequest', async (req, reply) => {
+    const reqHost = getRequestHost(req.headers);
+    if (req.url.startsWith('/api/') && !isOriginPermitted(req.headers.origin, reqHost)) {
+      return reply.code(403).send({
+        error: 'Origin is not permitted to call this API.',
+        code: 'FORBIDDEN_ORIGIN',
+      });
+    }
   });
 
   await app.register(multipart, {
@@ -44,6 +93,17 @@ export async function buildServer(options: BuildServerOptions = {}): Promise<Fas
     });
   }
 
+  // Serve seeded sample walkthrough videos under /media/videos/ with Range support
+  const fixturesVideosDir = path.join(env.FIXTURES_DIR, 'videos');
+  if (fs.existsSync(fixturesVideosDir)) {
+    await app.register(fastifyStatic, {
+      root: fixturesVideosDir,
+      prefix: '/media/videos/',
+      acceptRanges: true,
+      decorateReply: false,
+    });
+  }
+
   // Serve uploaded videos/extracted frames under /media/uploads/
   fs.mkdirSync(env.LOCAL_UPLOADS_DIR, { recursive: true });
   await app.register(fastifyStatic, {
@@ -54,11 +114,26 @@ export async function buildServer(options: BuildServerOptions = {}): Promise<Fas
 
   const storage = createStorageBundle({ dataDir: options.dataDir });
 
+  // Sweep any audits interrupted mid-analysis by a previous process shutdown/restart
+  if (storage.repo.failStaleAnalyzingAudits) {
+    await storage.repo
+      .failStaleAnalyzingAudits(
+        'Video analysis was interrupted by a server restart. Please upload again.',
+      )
+      .catch((err: unknown) => {
+        app.log.warn({ err }, 'Failed to sweep interrupted analyzing audits on startup');
+      });
+  }
+
+  const routeOpts = options.dataDir ? { dataDir: options.dataDir } : undefined;
+  await app.register(authRoutes(storage, routeOpts));
   await app.register(healthRoutes(storage));
-  await app.register(placesRoutes(storage));
-  await app.register(auditsRoutes(storage));
+  await app.register(placesRoutes(storage, routeOpts));
+  await app.register(pulsesRoutes(storage, routeOpts));
+  await app.register(remediationsRoutes(storage, routeOpts));
+  await app.register(auditsRoutes(storage, routeOpts));
   await app.register(voiceRoutes(storage));
-  await app.register(profilesRoutes(storage));
+  await app.register(profilesRoutes(storage, routeOpts));
 
   // In production single-container Cloud Run build, serve compiled PWA from apps/web/dist
   if (fs.existsSync(env.WEB_DIST_DIR)) {

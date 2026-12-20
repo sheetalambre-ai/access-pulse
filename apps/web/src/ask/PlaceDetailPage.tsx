@@ -1,9 +1,20 @@
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
-import { FileText, PlayCircle, Volume2, ArrowLeft } from 'lucide-react';
 import {
-  PROFILE_PRESET_LIST,
+  FileText,
+  PlayCircle,
+  Volume2,
+  Square,
+  ArrowLeft,
+  MessageSquare,
+  X,
+  MapPin,
+  ShieldCheck,
+  Video,
+} from 'lucide-react';
+import {
   PROFILE_PRESETS,
+  type LivePulseSummary,
   type PlaceSummaryResponse,
 } from '@accesspulse/shared';
 import { getPlaceSummary } from '../lib/api';
@@ -15,160 +26,524 @@ import { VerdictBanner } from '../components/VerdictBanner';
 import { BigButton } from '../components/BigButton';
 import { CaptionedBanner } from '../components/CaptionedBanner';
 import { StatusCard } from '../components/StatusCard';
+import { LoadingSkeleton } from '../components/LoadingSkeleton';
+import { ProfileQuickBar } from '../components/ProfileQuickBar';
+import { EntranceWayfindingMap } from '../components/EntranceWayfindingMap';
+import { DriverHandoffCard } from '../components/DriverHandoffCard';
+import { AccessPulsePanel, PULSE_STATUS_META } from '../components/AccessPulsePanel';
+import { readVoicePrefs, speakWithFallback, stopSpeaking } from '../live';
+import { VoiceAskPanel } from './VoiceAskPanel';
+import { ASK_STRINGS } from './strings';
 
 /**
- * Screen 3 — Place Detail (Foundation Shell · Owner: Agent C)
- * Loads live seeded verdicts and updates instantly when switching mobility presets.
+ * Screen 3 — Place Detail
+ * Responsive 2-column intelligent accessibility brief:
+ * Personal verdict, Google Maps ground-truth comparison, profile switcher,
+ * Entrance Directory, and sticky interactive Last-100m Wayfinding Map.
  */
+function useIsDesktop(): boolean {
+  const [isDesktop, setIsDesktop] = useState<boolean>(() =>
+    typeof window !== 'undefined' && typeof window.matchMedia === 'function'
+      ? window.matchMedia('(min-width: 1024px)').matches
+      : false,
+  );
+
+  useEffect(() => {
+    if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') return;
+    const mql = window.matchMedia('(min-width: 1024px)');
+    const onChange = (event: MediaQueryListEvent) => setIsDesktop(event.matches);
+    setIsDesktop(mql.matches);
+    mql.addEventListener('change', onChange);
+    return () => mql.removeEventListener('change', onChange);
+  }, []);
+
+  return isDesktop;
+}
+
 export function PlaceDetailPage() {
   const { placeId = '' } = useParams();
+  const isDesktop = useIsDesktop();
   const { profile, switchPreset } = useProfile();
-  const { t } = useI18n();
+  const { language, t } = useI18n();
   const { announce } = useAnnouncer();
+  const copy = ASK_STRINGS[language];
 
   const [data, setData] = useState<PlaceSummaryResponse | null>(null);
   const [loading, setLoading] = useState(true);
+  const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [caption, setCaption] = useState('');
+  const [isSpeakingDetails, setIsSpeakingDetails] = useState(false);
+  const [isLoadingAudio, setIsLoadingAudio] = useState(false);
+  const [askSheetOpen, setAskSheetOpen] = useState(false);
+  const [selectedEntranceId, setSelectedEntranceId] = useState<string | null>(null);
+
+  const askTriggerRef = useRef<HTMLButtonElement | null>(null);
+  const closeSheetRef = useRef<HTMLButtonElement | null>(null);
+  const hasLoadedRef = useRef(false);
 
   useEffect(() => {
-    if (!placeId) return;
-    let active = true;
-    setLoading(true);
-    setError(null);
-    getPlaceSummary(placeId, profile)
-      .then((res) => {
-        if (!active) return;
-        setData(res);
-        triggerVerdictHaptic(res.overallVerdict.status);
-        announce(
-          `${res.place.name}: ${res.overallVerdict.status.replace('_', ' ')} for ${PROFILE_PRESETS[profile.preset].label}. ${res.overallVerdict.oneLineReason}`,
-        );
-      })
-      .catch((err) => {
-        if (active) setError(err instanceof Error ? err.message : 'Unable to load place');
-      })
-      .finally(() => {
-        if (active) setLoading(false);
-      });
+    hasLoadedRef.current = false;
+    setSelectedEntranceId(null);
+  }, [placeId]);
+
+  useEffect(() => {
     return () => {
-      active = false;
+      stopSpeaking();
     };
-  }, [placeId, profile, announce]);
+  }, []);
+
+  const fetchSummary = useCallback(async () => {
+    if (!placeId) return;
+    if (hasLoadedRef.current) setRefreshing(true);
+    else setLoading(true);
+    setError(null);
+    try {
+      const res = await getPlaceSummary(placeId, profile);
+      setData(res);
+      setSelectedEntranceId((prev) =>
+        prev && res.entrances.some((e) => e.entrance.entranceId === prev)
+          ? prev
+          : res.bestEntranceId ?? res.entrances[0]?.entrance.entranceId ?? null,
+      );
+      triggerVerdictHaptic(res.overallVerdict.status);
+      const statusWord = copy.verdictLabels[res.overallVerdict.status];
+      announce(
+        `${res.place.name}: ${statusWord} — ${PROFILE_PRESETS[profile.preset].label}. ${res.overallVerdict.oneLineReason}`,
+      );
+      hasLoadedRef.current = true;
+    } catch (err) {
+      setError(err instanceof Error ? err.message : copy.placeUnavailableDesc);
+    } finally {
+      setLoading(false);
+      setRefreshing(false);
+    }
+  }, [placeId, profile, announce, copy.verdictLabels, copy.placeUnavailableDesc]);
+
+  useEffect(() => {
+    void fetchSummary();
+  }, [fetchSummary]);
+
+  useEffect(() => {
+    if (!askSheetOpen) return;
+    closeSheetRef.current?.focus();
+
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') {
+        event.preventDefault();
+        setAskSheetOpen(false);
+        askTriggerRef.current?.focus();
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [askSheetOpen]);
+
+  const handlePulseUpdated = useCallback((entranceId: string, livePulse: LivePulseSummary) => {
+    setData((prev) =>
+      prev
+        ? {
+            ...prev,
+            entrances: prev.entrances.map((card) =>
+              card.entrance.entranceId === entranceId ? { ...card, livePulse } : card,
+            ),
+          }
+        : prev,
+    );
+  }, []);
+
+  const closeSheet = () => {
+    setAskSheetOpen(false);
+    window.requestAnimationFrame(() => askTriggerRef.current?.focus());
+  };
 
   if (loading && !data) {
-    return (
-      <p role="status" className="py-8 text-base text-[var(--ap-text-muted)]">
-        Loading entrance verdicts…
-      </p>
-    );
+    return <LoadingSkeleton variant="place-detail" label={copy.loadingPlace} />;
   }
 
   if (error || !data) {
-    return <StatusCard title="Place unavailable" description={error ?? 'No data found.'} />;
+    return (
+      <div className="space-y-4">
+        <h1 className="text-2xl font-extrabold">{copy.placeUnavailableTitle}</h1>
+        <StatusCard
+          tone="error"
+          title={copy.placeUnavailableTitle}
+          description={error ?? copy.placeUnavailableDesc}
+          onRetry={() => void fetchSummary()}
+        />
+      </div>
+    );
   }
 
   const mapsWheelchair = data.googleMapsBaseline.wheelchairAccessibleEntrance;
+  const mapsLine =
+    mapsWheelchair === true
+      ? copy.mapsWheelchairYes
+      : mapsWheelchair === false
+        ? copy.mapsWheelchairNo
+        : copy.mapsWheelchairUnknown;
+
+  const captureUrl = `/capture?placeId=${encodeURIComponent(data.place.placeId)}&placeName=${encodeURIComponent(data.place.name)}&address=${encodeURIComponent(data.place.formattedAddress)}`;
+  const selectedEntranceCard =
+    data.entrances.find((e) => e.entrance.entranceId === selectedEntranceId) ??
+    data.entrances[0] ??
+    null;
+
+  const handleHearDetails = async () => {
+    if (isSpeakingDetails || isLoadingAudio) {
+      stopSpeaking();
+      setIsSpeakingDetails(false);
+      setIsLoadingAudio(false);
+      return;
+    }
+    const statusWord = copy.verdictLabels[data.overallVerdict.status];
+    const spokenText = copy.hearDetailsTemplate(
+      data.place.name,
+      statusWord,
+      data.overallVerdict.oneLineReason,
+      mapsLine,
+    );
+    const { speechRate } = readVoicePrefs();
+    setIsLoadingAudio(true);
+    try {
+      await speakWithFallback({
+        text: spokenText,
+        language,
+        speechRate,
+        onCaption: (text) => {
+          setCaption(text);
+        },
+        onStateChange: (s) => {
+          if (s === 'speaking') {
+            setIsSpeakingDetails(true);
+          } else {
+            setIsSpeakingDetails(false);
+            setIsLoadingAudio(false);
+          }
+        },
+      });
+    } finally {
+      setIsLoadingAudio(false);
+    }
+  };
 
   return (
-    <div className="space-y-5">
-      <Link
-        to="/"
-        className="inline-flex min-h-[48px] items-center gap-1.5 text-sm font-bold text-[var(--ap-primary)]"
-      >
-        <ArrowLeft className="h-4 w-4" aria-hidden="true" />
-        <span>Back to places</span>
-      </Link>
+    <div className="space-y-6 pb-6">
+      {/* Top Breadcrumb + Place Hero */}
+      <div className="space-y-3">
+        <Link
+          to="/"
+          className="inline-flex min-h-[48px] items-center gap-1.5 rounded-full px-3 text-sm font-semibold text-[var(--ap-primary)] transition-colors hover:bg-[var(--ap-primary-soft)]"
+        >
+          <ArrowLeft className="h-4 w-4" aria-hidden="true" />
+          <span>{copy.backToPlaces}</span>
+        </Link>
 
-      <header>
-        <h1 className="text-2xl font-extrabold leading-tight">{data.place.name}</h1>
-        <p className="mt-1 text-sm text-[var(--ap-text-muted)]">{data.place.formattedAddress}</p>
-        <p className="mt-2 inline-block rounded-lg bg-[var(--ap-surface-muted)] px-2.5 py-1 text-xs font-semibold">
-          {t('googleMapsSays')}:{' '}
-          {mapsWheelchair === true
-            ? 'Wheelchair-accessible entrance'
-            : mapsWheelchair === false
-              ? 'No wheelchair entrance listed'
-              : 'No data'}
-        </p>
-      </header>
+        <header className="flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between">
+          <div className="space-y-1.5">
+            {data.place.category && (
+              <p className="inline-block rounded-full bg-[var(--ap-primary-soft)] px-3 py-0.5 text-xs font-bold uppercase tracking-wider text-[var(--ap-primary)]">
+                {data.place.category}
+              </p>
+            )}
+            <h1 className="text-2xl font-extrabold leading-tight tracking-tight text-[var(--ap-text)] sm:text-3xl lg:text-4xl">
+              {data.place.name}
+            </h1>
+            <p className="flex items-center gap-1.5 text-sm text-[var(--ap-text-secondary)] sm:text-base">
+              <MapPin className="h-4 w-4 shrink-0 text-[var(--ap-text-muted)]" aria-hidden="true" />
+              <span>{data.place.formattedAddress}</span>
+            </p>
+          </div>
 
-      <VerdictBanner
-        verdict={data.overallVerdict}
-        title={`Best entrance for ${PROFILE_PRESETS[profile.preset].label}`}
+          <Link
+            to={captureUrl}
+            className="inline-flex min-h-[48px] shrink-0 items-center justify-center gap-2 self-start rounded-full border border-[var(--ap-primary)]/35 bg-[var(--ap-primary-soft)] px-4 text-sm font-bold text-[var(--ap-primary)] transition-colors hover:bg-[var(--ap-primary)] hover:text-[var(--ap-primary-fg)] lg:self-auto"
+          >
+            <Video className="h-4 w-4" aria-hidden="true" />
+            <span>+ Film entrance</span>
+          </Link>
+        </header>
+
+        {/* Ground-Truth Comparison Strip */}
+        <div className="flex flex-col gap-2 rounded-2xl border border-[var(--ap-border)] bg-[var(--ap-surface)]/85 px-4 py-3 text-sm shadow-[var(--ap-shadow-xs)] sm:flex-row sm:flex-wrap sm:items-center sm:gap-6">
+          <div className="flex items-center gap-2">
+            <MapPin className="h-4 w-4 shrink-0 text-[var(--ap-text-muted)]" aria-hidden="true" />
+            <p className="font-semibold text-[var(--ap-text)]">
+              {t('googleMapsSays')}:{' '}
+              <span className="font-normal text-[var(--ap-text-secondary)]">{mapsLine}</span>
+            </p>
+          </div>
+          <span
+            aria-hidden="true"
+            className="hidden h-4 w-px bg-[var(--ap-border-strong)] sm:inline-block"
+          />
+          <div className="flex items-center gap-2">
+            <ShieldCheck className="h-4 w-4 shrink-0 text-[var(--ap-primary)]" aria-hidden="true" />
+            <p className="font-semibold text-[var(--ap-text)]">
+              AccessPulse:{' '}
+              <span className="font-normal text-[var(--ap-text-secondary)]">
+                {data.entrances.length} gate(s) mapped with timestamped video proof
+              </span>
+            </p>
+          </div>
+        </div>
+      </div>
+
+      {/* Instant Profile Switcher */}
+      <ProfileQuickBar
+        activePreset={profile.preset}
+        onSelect={switchPreset}
+        label={copy.tryAnotherProfile}
+        refreshing={refreshing}
       />
 
-      {/* Quick profile switcher to test deterministic per-profile verdicts */}
-      <section aria-label="Switch mobility profile" className="space-y-2">
-        <p className="text-xs font-bold uppercase tracking-wide text-[var(--ap-text-muted)]">
-          Try another profile
-        </p>
-        <div className="flex gap-2 overflow-x-auto pb-1">
-          {PROFILE_PRESET_LIST.map((preset) => {
-            const active = profile.preset === preset.id;
-            return (
-              <button
-                key={preset.id}
-                type="button"
-                aria-pressed={active}
-                onClick={() => switchPreset(preset.id)}
-                className={`min-h-[48px] shrink-0 rounded-full border-2 px-4 text-sm font-bold ${
-                  active
-                    ? 'border-[var(--ap-primary)] bg-[var(--ap-primary)] text-[var(--ap-primary-fg)]'
-                    : 'border-[var(--ap-border-strong)] bg-[var(--ap-surface)] text-[var(--ap-text)]'
-                }`}
-              >
-                {preset.shortLabel}
-              </button>
-            );
-          })}
-        </div>
-      </section>
+      {/* Responsive 2-Column Workspace */}
+      <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-12 lg:gap-8">
+        {/* Left Column: Personal Verdict, Conversational Actions & Entrances */}
+        <div className="space-y-6 lg:col-span-7">
+          <VerdictBanner
+            verdict={data.overallVerdict}
+            title={copy.bestEntranceFor(PROFILE_PRESETS[profile.preset].label)}
+          />
 
-      <BigButton
-        variant="secondary"
-        fullWidth
-        icon={<Volume2 className="h-5 w-5" />}
-        onClick={() =>
-          setCaption(
-            `${data.place.name}: ${data.overallVerdict.oneLineReason} (TTS audio plugs in via Agent B).`,
-          )
-        }
-      >
-        {t('hearDetails')}
-      </BigButton>
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+            <BigButton
+              variant="secondary"
+              fullWidth
+              aria-busy={isLoadingAudio}
+              icon={
+                isSpeakingDetails ? (
+                  <Square className="h-4 w-4" />
+                ) : (
+                  <Volume2 className="h-5 w-5 text-[var(--ap-primary)]" />
+                )
+              }
+              onClick={() => void handleHearDetails()}
+            >
+              {isLoadingAudio && !isSpeakingDetails
+                ? 'Loading audio…'
+                : isSpeakingDetails
+                  ? copy.stopReadingBtn
+                  : t('hearDetails')}
+            </BigButton>
 
-      <CaptionedBanner text={caption} />
-
-      <section aria-labelledby="entrances-heading" className="space-y-3">
-        <h2 id="entrances-heading" className="text-xl font-extrabold">
-          Entrances (best first)
-        </h2>
-
-        {data.entrances.map((card) => (
-          <div key={card.entrance.entranceId} className="space-y-2">
-            <VerdictBanner verdict={card.verdict} title={card.entrance.label} compact />
-            <div className="grid grid-cols-2 gap-2">
-              <Link
-                to={`/evidence/${card.entrance.entranceId}`}
-                className="inline-flex min-h-[48px] items-center justify-center gap-2 rounded-xl border-2 border-[var(--ap-border-strong)] bg-[var(--ap-surface)] px-3 text-sm font-bold text-[var(--ap-text)]"
-              >
-                <PlayCircle className="h-4 w-4" aria-hidden="true" />
-                <span>{t('showRouteVideo')}</span>
-              </Link>
-              {card.auditId && (
-                <Link
-                  to={`/report/${card.auditId}`}
-                  className="inline-flex min-h-[48px] items-center justify-center gap-2 rounded-xl border-2 border-[var(--ap-border-strong)] bg-[var(--ap-surface)] px-3 text-sm font-bold text-[var(--ap-text)]"
-                >
-                  <FileText className="h-4 w-4" aria-hidden="true" />
-                  <span>{t('viewReport')}</span>
-                </Link>
-              )}
-            </div>
+            <button
+              ref={askTriggerRef}
+              type="button"
+              onClick={() => {
+                stopSpeaking();
+                setIsSpeakingDetails(false);
+                setAskSheetOpen(true);
+              }}
+              className="inline-flex min-h-[52px] w-full items-center justify-center gap-2.5 rounded-full bg-[var(--ap-primary)] px-5 py-3 text-base font-bold leading-tight text-[var(--ap-primary-fg)] shadow-[var(--ap-shadow-sm)] transition-all hover:bg-[var(--ap-primary-hover)] active:scale-[0.99]"
+            >
+              <MessageSquare className="h-5 w-5" aria-hidden="true" />
+              <span>{t('askQuestion')}</span>
+            </button>
           </div>
-        ))}
-      </section>
+
+          <CaptionedBanner text={caption} />
+
+          {/* Mobile Map Placement (mounted once below lg so mobile users see wayfinding above entrances) */}
+          {!isDesktop && data.entrances.length > 0 && (
+            <EntranceWayfindingMap
+              place={data.place}
+              entrances={data.entrances}
+              bestEntranceId={data.bestEntranceId}
+              selectedEntranceId={selectedEntranceId}
+              onSelectEntrance={setSelectedEntranceId}
+            />
+          )}
+
+          {/* Entrances Directory */}
+          <section aria-labelledby="entrances-heading" className="space-y-4">
+            <div className="flex items-center justify-between gap-2">
+              <h2 id="entrances-heading" className="text-xl font-bold tracking-tight">
+                {copy.entrancesHeading}
+              </h2>
+              <span className="text-xs font-semibold text-[var(--ap-text-muted)]">
+                {data.entrances.length} {data.entrances.length === 1 ? 'gate' : 'gates'}
+              </span>
+            </div>
+
+            {data.entrances.length === 0 ? (
+              <StatusCard
+                title="No entrances checked yet"
+                description="Google Maps shows limited flags for this place. Film a 60–90 second route video from the drop-off point so everyone knows what to expect."
+                action={
+                  <Link
+                    to={captureUrl}
+                    className="inline-flex min-h-[52px] items-center justify-center rounded-full bg-[var(--ap-primary)] px-6 text-base font-bold text-[var(--ap-primary-fg)]"
+                  >
+                    Film first entrance
+                  </Link>
+                }
+              />
+            ) : (
+              <div className="space-y-4">
+                {data.entrances.map((card) => {
+                  const isSelected = card.entrance.entranceId === selectedEntranceId;
+                  return (
+                    <article
+                      key={card.entrance.entranceId}
+                      onClick={() => setSelectedEntranceId(card.entrance.entranceId)}
+                      className={`ap-card space-y-4 p-4 sm:p-5 ${
+                        isSelected
+                          ? 'border-[var(--ap-primary)] ring-2 ring-[var(--ap-primary)]/20'
+                          : ''
+                      }`}
+                    >
+                      <VerdictBanner verdict={card.verdict} title={card.entrance.label} compact />
+
+                      <div className="flex flex-wrap items-center gap-2 text-xs font-semibold text-[var(--ap-text-secondary)]">
+                        <span className="rounded-full bg-[var(--ap-surface-muted)] px-3 py-1 capitalize">
+                          Arrival: {card.entrance.arrivalMode}
+                        </span>
+                        <span>{card.findingCount} finding(s)</span>
+                        <span aria-hidden="true">·</span>
+                        <span>{card.positiveCount} positive(s)</span>
+                        {card.livePulse &&
+                          card.livePulse.activeCount > 0 &&
+                          card.livePulse.consensusStatus &&
+                          (() => {
+                            const pulseMeta = PULSE_STATUS_META[card.livePulse.consensusStatus];
+                            const PulseIcon = pulseMeta.Icon;
+                            return (
+                              <span
+                                data-testid="entrance-live-pulse-badge"
+                                style={{
+                                  backgroundColor: pulseMeta.bg,
+                                  borderColor: pulseMeta.border,
+                                  color: pulseMeta.text,
+                                }}
+                                className="inline-flex items-center gap-1 rounded-full border px-2.5 py-1 text-xs font-bold"
+                              >
+                                <PulseIcon className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                                <span>Live: {pulseMeta.badgeLabel}</span>
+                              </span>
+                            );
+                          })()}
+                      </div>
+
+                      {card.topFindings.length > 0 && (
+                        <div className="flex flex-wrap gap-2">
+                          {card.topFindings.slice(0, 2).map((f) => (
+                            <Link
+                              key={f.findingId}
+                              to={`/evidence/${card.entrance.entranceId}?finding=${encodeURIComponent(f.findingId)}`}
+                              onClick={(e) => e.stopPropagation()}
+                              className="inline-flex min-h-[48px] max-w-full items-center gap-2 rounded-2xl border border-[var(--ap-border)] bg-[var(--ap-surface-muted)]/60 px-3.5 py-2 text-xs font-semibold text-[var(--ap-text)] transition-colors hover:border-[var(--ap-primary)] hover:bg-[var(--ap-primary-soft)]/50"
+                            >
+                              <span className="shrink-0 rounded-md bg-[var(--ap-surface)] px-2 py-0.5 font-bold tabular-nums text-[var(--ap-primary)] shadow-[var(--ap-shadow-xs)]">
+                                {f.start}
+                              </span>
+                              <span className="truncate">{f.description}</span>
+                            </Link>
+                          ))}
+                        </div>
+                      )}
+
+                      <div
+                        className={`grid gap-2.5 pt-1 ${
+                          card.auditId ? 'grid-cols-1 sm:grid-cols-2' : 'grid-cols-1'
+                        }`}
+                      >
+                        <Link
+                          to={`/evidence/${card.entrance.entranceId}`}
+                          onClick={(e) => e.stopPropagation()}
+                          className="inline-flex min-h-[48px] items-center justify-center gap-2 rounded-full border border-[var(--ap-border-strong)] bg-[var(--ap-surface)] px-4 text-sm font-semibold text-[var(--ap-text)] transition-colors hover:border-[var(--ap-primary)] hover:bg-[var(--ap-primary-soft)]/40"
+                        >
+                          <PlayCircle
+                            className="h-4 w-4 shrink-0 text-[var(--ap-primary)]"
+                            aria-hidden="true"
+                          />
+                          <span>{t('showRouteVideo')}</span>
+                        </Link>
+                        {card.auditId && (
+                          <Link
+                            to={`/report/${card.auditId}`}
+                            onClick={(e) => e.stopPropagation()}
+                            className="inline-flex min-h-[48px] items-center justify-center gap-2 rounded-full border border-[var(--ap-border-strong)] bg-[var(--ap-surface)] px-4 text-sm font-semibold text-[var(--ap-text)] transition-colors hover:border-[var(--ap-primary)] hover:bg-[var(--ap-primary-soft)]/40"
+                          >
+                            <FileText
+                              className="h-4 w-4 shrink-0 text-[var(--ap-primary)]"
+                              aria-hidden="true"
+                            />
+                            <span>{t('viewReport')}</span>
+                          </Link>
+                        )}
+                      </div>
+                    </article>
+                  );
+                })}
+              </div>
+            )}
+          </section>
+        </div>
+
+        {/* Right Column (Desktop Sticky Wayfinding Map & Driver Handoff Card) */}
+        {selectedEntranceCard && (
+          <div className="space-y-5 lg:sticky lg:top-24 lg:col-span-5">
+            {isDesktop && data.entrances.length > 0 && (
+              <EntranceWayfindingMap
+                place={data.place}
+                entrances={data.entrances}
+                bestEntranceId={data.bestEntranceId}
+                selectedEntranceId={selectedEntranceId}
+                onSelectEntrance={setSelectedEntranceId}
+              />
+            )}
+            <DriverHandoffCard
+              place={data.place}
+              entrance={selectedEntranceCard.entrance}
+              language={language}
+            />
+            <AccessPulsePanel
+              placeId={data.place.placeId}
+              entrance={selectedEntranceCard.entrance}
+              initialPulse={selectedEntranceCard.livePulse}
+              onPulseUpdated={(livePulse) =>
+                handlePulseUpdated(selectedEntranceCard.entrance.entranceId, livePulse)
+              }
+            />
+          </div>
+        )}
+      </div>
+
+      {/* Contextual Conversational Ask Modal */}
+      {askSheetOpen && (
+        <div
+          className="fixed inset-0 z-50 flex items-end justify-center bg-slate-950/55 p-3 backdrop-blur-sm sm:items-center"
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="ask-sheet-title"
+          onClick={(e) => {
+            if (e.target === e.currentTarget) closeSheet();
+          }}
+        >
+          <div className="max-h-[90vh] w-full max-w-xl overflow-y-auto rounded-3xl border border-[var(--ap-border)] bg-[var(--ap-bg)] p-6 shadow-2xl">
+            <div className="mb-4 flex items-start justify-between gap-3">
+              <h2
+                id="ask-sheet-title"
+                className="text-lg font-bold leading-snug text-[var(--ap-text)] sm:text-xl"
+              >
+                {copy.askSheetTitle(data.place.name)}
+              </h2>
+              <button
+                ref={closeSheetRef}
+                type="button"
+                aria-label={copy.askSheetClose}
+                onClick={closeSheet}
+                className="flex min-h-[48px] min-w-[48px] shrink-0 items-center justify-center rounded-full border border-[var(--ap-border-strong)] bg-[var(--ap-surface)] text-[var(--ap-text)] transition-colors hover:bg-[var(--ap-surface-muted)]"
+              >
+                <X className="h-5 w-5" aria-hidden="true" />
+              </button>
+            </div>
+
+            <VoiceAskPanel placeId={data.place.placeId} compact onCitedPlace={closeSheet} />
+          </div>
+        </div>
+      )}
     </div>
   );
 }

@@ -1,4 +1,21 @@
-import type { Audit, Entrance, Finding, MobilityProfile, Place } from '@accesspulse/shared';
+import type {
+  AccessPulseCheckIn,
+  Audit,
+  Entrance,
+  Finding,
+  MobilityProfile,
+  Place,
+  RemediationCase,
+} from '@accesspulse/shared';
+
+export interface StoredUserAccount {
+  uid: string;
+  email: string;
+  displayName: string;
+  passwordHash: string;
+  salt: string;
+  createdAt: string;
+}
 
 export interface DataRepository {
   // Places
@@ -15,6 +32,7 @@ export interface DataRepository {
   getAudit(auditId: string): Promise<Audit | null>;
   listAuditsByEntrance(entranceId: string): Promise<Audit[]>;
   upsertAudit(audit: Audit): Promise<Audit>;
+  failStaleAnalyzingAudits?(errorMessage: string): Promise<number>;
 
   // Findings
   listFindingsByAudit(auditId: string): Promise<Finding[]>;
@@ -24,10 +42,27 @@ export interface DataRepository {
   // Profiles
   getProfile(uid: string): Promise<MobilityProfile | null>;
   saveProfile(uid: string, profile: MobilityProfile): Promise<MobilityProfile>;
+
+  // Users / Auth
+  getUserByEmail?(email: string): Promise<StoredUserAccount | null>;
+  getUserByUid?(uid: string): Promise<StoredUserAccount | null>;
+  createUser?(user: StoredUserAccount): Promise<StoredUserAccount>;
+
+  // Live Access Pulses (6h TTL)
+  createPulse(pulse: AccessPulseCheckIn): Promise<AccessPulseCheckIn>;
+  listActivePulsesByPlace(placeId: string, nowIso?: string): Promise<AccessPulseCheckIn[]>;
+  listActivePulsesByEntrance(entranceId: string, nowIso?: string): Promise<AccessPulseCheckIn[]>;
+
+  // Remediations
+  createRemediation(rem: RemediationCase): Promise<RemediationCase>;
+  getRemediation(remediationId: string): Promise<RemediationCase | null>;
+  upsertRemediation(rem: RemediationCase): Promise<RemediationCase>;
+  listRemediationsByAudit(beforeAuditId: string): Promise<RemediationCase[]>;
 }
 
 export interface MediaStorage {
   saveBuffer(objectPath: string, data: Buffer, contentType: string): Promise<string>;
+  readBuffer?(objectPath: string): Promise<Buffer | null>;
   getPublicUrl(objectPath?: string): string | undefined;
   deleteObject(objectPath: string): Promise<void>;
 }

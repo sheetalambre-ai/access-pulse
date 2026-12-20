@@ -4,7 +4,10 @@
       "placeId": "place_ruby_hall_pune",
       "name": "Ruby Hall Clinic, Sassoon Road",
       "formattedAddress": "40, Sassoon Road, Sangamvadi, Pune, Maharashtra 411001",
-      "location": { "lat": 18.5326, "lng": 73.8772 },
+      "location": {
+        "lat": 18.5326,
+        "lng": 73.8772
+      },
       "category": "Hospital",
       "googleAccessibilityOptions": {
         "wheelchairAccessibleEntrance": true,
@@ -18,7 +21,10 @@
       "placeId": "place_pmc_shivajinagar",
       "name": "Pune Municipal Corporation (PMC) Main Building",
       "formattedAddress": "Shivajinagar, Pune, Maharashtra 411005",
-      "location": { "lat": 18.5236, "lng": 73.8527 },
+      "location": {
+        "lat": 18.5236,
+        "lng": 73.8527
+      },
       "category": "Government Office",
       "googleAccessibilityOptions": {
         "wheelchairAccessibleEntrance": true,
@@ -31,7 +37,10 @@
       "placeId": "place_metro_shivajinagar",
       "name": "Shivajinagar Metro Station",
       "formattedAddress": "Pune Metro Purple Line, Shivajinagar, Pune 411005",
-      "location": { "lat": 18.5314, "lng": 73.8446 },
+      "location": {
+        "lat": 18.5314,
+        "lng": 73.8446
+      },
       "category": "Metro Station",
       "googleAccessibilityOptions": {
         "wheelchairAccessibleEntrance": true,
@@ -48,8 +57,21 @@
       "placeId": "place_ruby_hall_pune",
       "label": "Main Gate (Sassoon Road)",
       "arrivalMode": "auto",
-      "location": { "lat": 18.5324, "lng": 73.8771 },
-      "dropOffPoint": { "lat": 18.5323, "lng": 73.8770 },
+      "location": {
+        "lat": 18.5324,
+        "lng": 73.8771
+      },
+      "dropOffPoint": {
+        "lat": 18.5323,
+        "lng": 73.877
+      },
+      "dropOffLandmark": "Main Sassoon Road portico next to the covered security booth",
+      "driverNote": {
+        "en": "Please drop me at Ruby Hall Clinic Main Gate on Sassoon Road, beside the security booth. Wheelchair users should request Gate 2 East Side OPD ramp instead.",
+        "hi": "कृपया मुझे ससून रोड पर रूबी हॉल क्लिनिक के मुख्य गेट, सिक्योरिटी बूथ के पास छोड़ दें। व्हीलचेयर के लिए गेट 2 ईस्ट साइड ओपीडी रैंप बेहतर है।",
+        "mr": "कृपया मला ससून रोडवरील रूबी हॉल क्लिनिकच्या मुख्य गेटजवळ, सिक्युरिटी बूथशेजारी सोडा. व्हीलचेअरसाठी गेट २ ईस्ट साईड ओपीडी रॅम्प वापरा."
+      },
+      "entranceVerified": true,
       "latestAuditId": "aud_ruby_main",
       "latestConfirmedAt": "2026-12-10T10:15:00Z"
     },
@@ -58,8 +80,21 @@
       "placeId": "place_ruby_hall_pune",
       "label": "Gate 2 — East Side OPD Ramp",
       "arrivalMode": "auto",
-      "location": { "lat": 18.5328, "lng": 73.8776 },
-      "dropOffPoint": { "lat": 18.5329, "lng": 73.8777 },
+      "location": {
+        "lat": 18.5328,
+        "lng": 73.8776
+      },
+      "dropOffPoint": {
+        "lat": 18.5329,
+        "lng": 73.8777
+      },
+      "dropOffLandmark": "Opposite East Side OPD ambulance bay and wheelchair ramp",
+      "driverNote": {
+        "en": "Please drop me at Ruby Hall Clinic Gate 2, East Side OPD Ramp, right next to the ambulance bay.",
+        "hi": "कृपया मुझे रूबी हॉल क्लिनिक के गेट 2, ईस्ट साइड ओपीडी रैंप पर, एम्बुलेंस बे के ठीक पास छोड़ दें।",
+        "mr": "कृपया मला रूबी हॉल क्लिनिकच्या गेट २, ईस्ट साईड ओपीडी रॅम्पजवळ, रुग्णवाहिका थांब्याशेजारी सोडा."
+      },
+      "entranceVerified": true,
       "latestAuditId": "aud_ruby_east",
       "latestConfirmedAt": "2026-12-12T11:20:00Z"
     },
@@ -68,8 +103,21 @@
       "placeId": "place_pmc_shivajinagar",
       "label": "Main Citizen Gate",
       "arrivalMode": "auto",
-      "location": { "lat": 18.5235, "lng": 73.8526 },
-      "dropOffPoint": { "lat": 18.5234, "lng": 73.8525 },
+      "location": {
+        "lat": 18.5235,
+        "lng": 73.8526
+      },
+      "dropOffPoint": {
+        "lat": 18.5234,
+        "lng": 73.8525
+      },
+      "dropOffLandmark": "In front of PMC Main Building arch, next to the citizen help desk",
+      "driverNote": {
+        "en": "Please drop me at Pune Municipal Corporation Main Citizen Gate, right beside the arch where the concrete ramp begins.",
+        "hi": "कृपया मुझे पुणे महानगरपालिका के मुख्य नागरिक गेट पर, कमान के पास रैंप की शुरुआत में छोड़ दें।",
+        "mr": "कृपया मला पुणे महानगरपालिकेच्या मुख्य नागरिक गेटजवळ, कमानीशेजारी रॅम्पच्या सुरुवातीला सोडा."
+      },
+      "entranceVerified": true,
       "latestAuditId": "aud_pmc_main",
       "latestConfirmedAt": "2026-12-08T10:00:00Z"
     },
@@ -78,16 +126,42 @@
       "placeId": "place_pmc_shivajinagar",
       "label": "East Side Ramp Entrance",
       "arrivalMode": "cab",
-      "location": { "lat": 18.5239, "lng": 73.8531 },
-      "dropOffPoint": { "lat": 18.5240, "lng": 73.8532 }
+      "location": {
+        "lat": 18.5239,
+        "lng": 73.8531
+      },
+      "dropOffPoint": {
+        "lat": 18.524,
+        "lng": 73.8532
+      },
+      "dropOffLandmark": "East service lane behind the PMC garden wall",
+      "driverNote": {
+        "en": "Please drop me at the East Side Ramp Entrance of PMC Main Building, along the east service lane.",
+        "hi": "कृपया मुझे पीएमसी मुख्य भवन के ईस्ट साइड रैंप प्रवेश द्वार पर, पूर्वी सर्विस लेन में छोड़ दें।",
+        "mr": "कृपया मला पीएमसी मुख्य इमारतीच्या ईस्ट साईड रॅम्प प्रवेशद्वाराजवळ, पूर्वेकडील सर्व्हिस लेनवर सोडा."
+      },
+      "entranceVerified": false
     },
     {
       "entranceId": "ent_metro_gate1",
       "placeId": "place_metro_shivajinagar",
       "label": "Gate 1 (Lift & Concourse)",
       "arrivalMode": "metro",
-      "location": { "lat": 18.5315, "lng": 73.8445 },
-      "dropOffPoint": { "lat": 18.5314, "lng": 73.8444 },
+      "location": {
+        "lat": 18.5315,
+        "lng": 73.8445
+      },
+      "dropOffPoint": {
+        "lat": 18.5314,
+        "lng": 73.8444
+      },
+      "dropOffLandmark": "Flush auto bay right beside the glass street-to-concourse lift",
+      "driverNote": {
+        "en": "Please drop me at Shivajinagar Metro Station Gate 1, at the flat auto bay directly beside the glass lift.",
+        "hi": "कृपया मुझे शिवाजीनगर मेट्रो स्टेशन गेट 1 पर, कांच की लिफ्ट के ठीक बगल वाले ऑटो बे में छोड़ दें।",
+        "mr": "कृपया मला शिवाजीनगर मेट्रो स्टेशन गेट १ जवळ, काचेच्या लिफ्टच्या अगदी शेजारी असलेल्या ऑटो बे मध्ये सोडा."
+      },
+      "entranceVerified": true,
       "latestAuditId": "aud_metro_gate1",
       "latestConfirmedAt": "2026-12-14T15:30:00Z"
     }
@@ -103,13 +177,33 @@
       "status": "confirmed",
       "routeSummary": "Auto drop-off leads across a raised kerb to the main portico, where three concrete steps without handrails block step-free entry.",
       "segments": [
-        { "label": "drop-off", "start": "00:00", "end": "00:14" },
-        { "label": "path", "start": "00:14", "end": "00:34" },
-        { "label": "approach", "start": "00:34", "end": "00:42" },
-        { "label": "entrance", "start": "00:42", "end": "00:58" }
+        {
+          "label": "drop-off",
+          "start": "00:00",
+          "end": "00:14"
+        },
+        {
+          "label": "path",
+          "start": "00:14",
+          "end": "00:34"
+        },
+        {
+          "label": "approach",
+          "start": "00:34",
+          "end": "00:42"
+        },
+        {
+          "label": "entrance",
+          "start": "00:42",
+          "end": "00:58"
+        }
       ],
       "positives": [
-        { "type": "seating", "start": "00:26", "description": "Covered stone bench beside the security booth" }
+        {
+          "type": "seating",
+          "start": "00:26",
+          "description": "Covered stone bench beside the security booth"
+        }
       ],
       "unclear": [
         "Interior reception counter height could not be seen through tinted glass doors",
@@ -124,25 +218,65 @@
       "entranceId": "ent_ruby_east",
       "contributorUid": "seed_volunteer_1",
       "recordedAt": "2026-12-12T11:00:00Z",
-      "modelId": "fixture-seed-v0",
+      "modelId": "gemini-3.8-flash",
       "status": "confirmed",
-      "routeSummary": "East side OPD drop-off has a usable concrete ramp that steepens near the top landing; lacks tactile guiding blocks and has an open drain edge near the footpath.",
+      "routeSummary": "The route starts from a roadside drop-off outside the perimeter gate, follows an internal concrete vehicular/pedestrian driveway past a roadside drainage channel, ascends a long ramp with a left-side handrail to the OPD entrance, and reaches a level lobby with an elevator directly ahead.",
       "segments": [
-        { "label": "drop-off", "start": "00:00", "end": "00:12" },
-        { "label": "path", "start": "00:12", "end": "00:25" },
-        { "label": "approach", "start": "00:25", "end": "00:51" },
-        { "label": "entrance", "start": "00:51", "end": "01:08" }
+        {
+          "label": "drop-off",
+          "start": "00:00",
+          "end": "00:04"
+        },
+        {
+          "label": "path",
+          "start": "00:04",
+          "end": "00:08"
+        },
+        {
+          "label": "approach",
+          "start": "00:08",
+          "end": "00:12"
+        },
+        {
+          "label": "entrance",
+          "start": "00:12",
+          "end": "00:14"
+        },
+        {
+          "label": "inside",
+          "start": "00:14",
+          "end": "00:16"
+        }
       ],
       "positives": [
-        { "type": "ramp", "start": "00:25", "description": "Continuous concrete ramp reaching the OPD foyer" },
-        { "type": "handrail", "start": "00:30", "description": "Single-side steel handrail along the ramp" },
-        { "type": "lift", "start": "01:02", "description": "Wide automatic OPD lift visible inside the lobby" }
+        {
+          "type": "ramp",
+          "start": "00:08",
+          "description": "Wide, gently sloping ramp leading directly to the OPD entrance door."
+        },
+        {
+          "type": "handrail",
+          "start": "00:08",
+          "description": "Stainless steel continuous handrail installed along the left side of the entrance ramp."
+        },
+        {
+          "type": "level_entry",
+          "start": "00:12",
+          "description": "Step-free, wide sliding door entry connecting the ramp landing seamlessly into the lobby."
+        },
+        {
+          "type": "lift",
+          "start": "00:12",
+          "description": "Passenger elevator located directly opposite the entrance doors in the ground floor lobby."
+        }
       ],
       "unclear": [
-        "Exact ramp slope percentage cannot be measured from video",
-        "Accessible restroom door inside OPD lobby was not filmed"
+        "Exact gradient and slope ratio of the entrance ramp from the forward camera perspective",
+        "Braille signage and audio announcements inside the elevator cabin",
+        "Availability and continuous width of pedestrian footpaths along the external street outside the gate"
       ],
-      "createdAt": "2026-12-12T11:05:00Z"
+      "createdAt": "2026-12-12T11:05:00Z",
+      "videoPath": "videos/ruby-east-route.mp4"
     },
     {
       "auditId": "aud_pmc_main",
@@ -154,12 +288,28 @@
       "status": "confirmed",
       "routeSummary": "Main citizen gate has a concrete ramp, but parked two-wheelers block the bottom entry during morning hours.",
       "segments": [
-        { "label": "drop-off", "start": "00:00", "end": "00:15" },
-        { "label": "path", "start": "00:15", "end": "00:29" },
-        { "label": "entrance", "start": "00:29", "end": "00:50" }
+        {
+          "label": "drop-off",
+          "start": "00:00",
+          "end": "00:15"
+        },
+        {
+          "label": "path",
+          "start": "00:15",
+          "end": "00:29"
+        },
+        {
+          "label": "entrance",
+          "start": "00:29",
+          "end": "00:50"
+        }
       ],
       "positives": [
-        { "type": "ramp", "start": "00:29", "description": "Permanent concrete ramp leading toward the main lobby" }
+        {
+          "type": "ramp",
+          "start": "00:29",
+          "description": "Permanent concrete ramp leading toward the main lobby"
+        }
       ],
       "unclear": [
         "Whether scooters are cleared later in the afternoon"
@@ -173,23 +323,60 @@
       "entranceId": "ent_metro_gate1",
       "contributorUid": "seed_volunteer_2",
       "recordedAt": "2026-12-14T15:00:00Z",
-      "modelId": "fixture-seed-v0",
+      "modelId": "gemini-3.8-flash",
       "status": "confirmed",
-      "routeSummary": "Level drop-off leads directly along bright yellow tactile paving to a wide glass lift into the concourse.",
+      "routeSummary": "The route proceeds from a roadside footpath along a continuous yellow tactile guiding path across an even paved concourse into a sheltered transit entrance pavilion, providing direct, level access to a street-level elevator.",
       "segments": [
-        { "label": "drop-off", "start": "00:00", "end": "00:10" },
-        { "label": "path", "start": "00:10", "end": "00:28" },
-        { "label": "entrance", "start": "00:28", "end": "00:46" }
+        {
+          "label": "drop-off",
+          "start": "00:00",
+          "end": "00:03"
+        },
+        {
+          "label": "path",
+          "start": "00:03",
+          "end": "00:07"
+        },
+        {
+          "label": "entrance",
+          "start": "00:07",
+          "end": "00:11"
+        },
+        {
+          "label": "inside",
+          "start": "00:11",
+          "end": "00:16"
+        }
       ],
       "positives": [
-        { "type": "level_entry", "start": "00:08", "description": "Flush dropped kerb directly from auto bay to footpath" },
-        { "type": "tactile", "start": "00:12", "description": "Continuous yellow tactile guiding tiles to the lift door" },
-        { "type": "lift", "start": "00:32", "description": "Wide street-to-concourse lift with Braille buttons" }
+        {
+          "type": "tactile",
+          "start": "00:00",
+          "description": "Continuous yellow tactile paving (guiding and warning blocks) leads directly from the footpath to the elevator door."
+        },
+        {
+          "type": "level_entry",
+          "start": "00:00",
+          "description": "Step-free, flush paved surface along the entire route from footpath to entrance."
+        },
+        {
+          "type": "lift",
+          "start": "00:08",
+          "description": "Street-level elevator providing direct vertical access to the transit concourse."
+        },
+        {
+          "type": "handrail",
+          "start": "00:12",
+          "description": "Horizontal grab rails installed along internal walls of the elevator cabin."
+        }
       ],
       "unclear": [
-        "Audio announcement volume inside the lift could not be judged"
+        "Whether elevator buttons feature braille or embossed numerals and audio voice prompts.",
+        "Access conditions and fare gate widths on the underground station concourse level below.",
+        "Whether the elevator remains operational during all transit service hours."
       ],
-      "createdAt": "2026-12-14T15:05:00Z"
+      "createdAt": "2026-12-14T15:05:00Z",
+      "videoPath": "videos/metro-gate1-route.mp4"
     }
   ],
   "findings": [
@@ -251,57 +438,6 @@
       "contributorVerdict": "confirmed"
     },
     {
-      "findingId": "fnd_ruby_east_1",
-      "auditId": "aud_ruby_east",
-      "type": "no_tactile",
-      "severity": 3,
-      "start": "00:14",
-      "end": "00:24",
-      "startSeconds": 14,
-      "framePath": "frames/ruby-east-tactile.svg",
-      "description": "No tactile guiding or warning tiles from the drop-off bay to the OPD ramp.",
-      "confidence": "high",
-      "alternativesSeen": "Smooth painted footpath edge only",
-      "guidelineClause": "HG 2021 §3.6",
-      "contributorVerdict": "confirmed"
-    },
-    {
-      "findingId": "fnd_ruby_east_2",
-      "auditId": "aud_ruby_east",
-      "type": "open_drain",
-      "severity": 3,
-      "start": "00:33",
-      "end": "00:38",
-      "startSeconds": 33,
-      "framePath": "frames/ruby-east-tactile.svg",
-      "description": "Partially uncovered stormwater drain edge next to the ramp approach.",
-      "confidence": "medium",
-      "alternativesSeen": "Keep to the left side near the railing",
-      "guidelineClause": "HG 2021 §3.3.4",
-      "contributorVerdict": "confirmed"
-    },
-    {
-      "findingId": "fnd_ruby_east_3",
-      "auditId": "aud_ruby_east",
-      "type": "steep_ramp",
-      "severity": 3,
-      "start": "00:51",
-      "end": "00:58",
-      "startSeconds": 51,
-      "framePath": "frames/ruby-east-ramp.svg",
-      "description": "Ramp appears steep near the top landing; a manual wheelchair user may need help.",
-      "estimate": {
-        "quantity": "ramp_slope",
-        "value": 10,
-        "basis": "visual estimate roughly 1:10 gradient compared to adjacent railing posts",
-        "isMeasured": false
-      },
-      "confidence": "medium",
-      "alternativesSeen": "Hospital attendant stationed near the top door",
-      "guidelineClause": "HG 2021 §4.4",
-      "contributorVerdict": "confirmed"
-    },
-    {
       "findingId": "fnd_pmc_main_1",
       "auditId": "aud_pmc_main",
       "type": "ramp_obstructed",
@@ -335,6 +471,117 @@
       "confidence": "medium",
       "alternativesSeen": "",
       "guidelineClause": "HG 2021 §3.1 / §3.5",
+      "contributorVerdict": "confirmed"
+    },
+    {
+      "findingId": "fnd_ruby_east_1",
+      "auditId": "aud_ruby_east",
+      "type": "vehicle_obstruction",
+      "severity": 2,
+      "start": "00:00",
+      "end": "00:03",
+      "startSeconds": 0,
+      "framePath": "frames/ruby-east-fnd-1.jpg",
+      "description": "Auto-rickshaws parked along the kerb constrict the clear drop-off space directly outside the boundary gate.",
+      "confidence": "high",
+      "alternativesSeen": "Open driveway gate allows pedestrian access into the compound.",
+      "guidelineClause": "HG 2021 §3.1 / §3.5",
+      "contributorVerdict": "confirmed"
+    },
+    {
+      "findingId": "fnd_ruby_east_2",
+      "auditId": "aud_ruby_east",
+      "type": "open_drain",
+      "severity": 3,
+      "start": "00:04",
+      "end": "00:08",
+      "startSeconds": 4,
+      "framePath": "frames/ruby-east-fnd-2.jpg",
+      "description": "Partially uncovered storm drain and broken concrete slab run alongside the right edge of the driveway.",
+      "confidence": "high",
+      "alternativesSeen": "Wide clear concrete driveway on the left provides bypass space.",
+      "guidelineClause": "HG 2021 §3.3.4",
+      "contributorVerdict": "edited"
+    },
+    {
+      "findingId": "fnd_ruby_east_3",
+      "auditId": "aud_ruby_east",
+      "type": "gap_or_grating",
+      "severity": 3,
+      "start": "00:04",
+      "end": "00:08",
+      "startSeconds": 4,
+      "framePath": "frames/ruby-east-fnd-3.jpg",
+      "description": "Wide-slotted metal drain grates along the edge pose a potential wheel or cane trapping hazard.",
+      "confidence": "high",
+      "alternativesSeen": "Driveway center is paved and unobstructed.",
+      "guidelineClause": "HG 2021 §3.3.4",
+      "contributorVerdict": "confirmed"
+    },
+    {
+      "findingId": "fnd_ruby_east_4",
+      "auditId": "aud_ruby_east",
+      "type": "no_handrail",
+      "severity": 2,
+      "start": "00:08",
+      "end": "00:12",
+      "startSeconds": 8,
+      "framePath": "frames/ruby-east-fnd-4.jpg",
+      "description": "Approach ramp has a continuous handrail only along the left wall, with no handrail provided on the right side.",
+      "confidence": "high",
+      "alternativesSeen": "",
+      "guidelineClause": "HG 2021 §4.5",
+      "contributorVerdict": "confirmed"
+    },
+    {
+      "findingId": "fnd_ruby_east_5",
+      "auditId": "aud_ruby_east",
+      "type": "no_tactile",
+      "severity": 3,
+      "start": "00:00",
+      "end": "00:14",
+      "startSeconds": 0,
+      "framePath": "frames/ruby-east-fnd-5.jpg",
+      "description": "No tactile warning or guiding paving is present from the drop-off through the ramp to the main entrance.",
+      "confidence": "high",
+      "alternativesSeen": "",
+      "guidelineClause": "HG 2021 §3.6",
+      "contributorVerdict": "confirmed"
+    },
+    {
+      "findingId": "fnd_metro_gate1_1",
+      "auditId": "aud_metro_gate1",
+      "type": "narrow_passage",
+      "severity": 1,
+      "start": "00:08",
+      "end": "00:11",
+      "startSeconds": 8,
+      "framePath": "frames/metro-gate1-fnd-1.jpg",
+      "description": "Stainless steel bollards are positioned at the entrance pavilion threshold, slightly restricting entry width around the central path.",
+      "estimate": {
+        "quantity": "width_cm",
+        "value": 110,
+        "basis": "visual comparison of spacing between bollards relative to standard pedestrian tile width",
+        "isMeasured": false
+      },
+      "confidence": "high",
+      "alternativesSeen": "Ample clear space remains between the central bollards along the tactile paving route.",
+      "guidelineClause": "HG 2021 §3.2",
+      "contributorVerdict": "confirmed"
+    },
+    {
+      "findingId": "fnd_metro_gate1_2",
+      "auditId": "aud_metro_gate1",
+      "type": "gap_or_grating",
+      "severity": 1,
+      "start": "00:12",
+      "end": "00:16",
+      "startSeconds": 12,
+      "framePath": "frames/metro-gate1-fnd-2.jpg",
+      "description": "Standard door-track gap at the elevator threshold.",
+      "confidence": "high",
+      "alternativesSeen": "",
+      "guidelineClause": "HG 2021 §3.3.4",
       "contributorVerdict": "confirmed"
     }
   ]

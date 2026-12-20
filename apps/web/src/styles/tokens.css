@@ -1,70 +1,118 @@
-/* AccessPulse Design Tokens — WCAG 2.2 AA High-Contrast (Light & Dark) */
-:root {
+/* AccessPulse — Gemini-Inspired Cohesive Design System (WCAG 2.2 AA Verified)
+ * Light mode is the default theme (`data-theme="light"`).
+ */
+:root,
+html[data-theme="light"] {
   --ap-bg: #f8fafc;
+  --ap-bg-subtle: #f1f5f9;
   --ap-surface: #ffffff;
+  --ap-surface-glass: rgba(255, 255, 255, 0.84);
   --ap-surface-muted: #f1f5f9;
-  --ap-border: #cbd5e1;
-  --ap-border-strong: #64748b;
+
+  --ap-border: #e2e8f0;
+  --ap-border-strong: #94a3b8;
 
   --ap-text: #0f172a;
-  --ap-text-muted: #334155;
+  --ap-text-muted: #475569;
 
-  --ap-primary: #1d4ed8;
-  --ap-primary-hover: #1e40af;
+  /* Signature Deep Teal (#0D6E66 gives >5.8:1 AA contrast on both #FFFFFF and #F0FDFA) */
+  --ap-primary: #0d6e66;
+  --ap-primary-hover: #0a5852;
   --ap-primary-fg: #ffffff;
-  --ap-focus: #2563eb;
+  --ap-primary-soft: #f0fdfa;
+  --ap-primary-border: #99f6e4;
+  --ap-focus: #0284c7;
 
-  /* Verdict semantics — always paired with icon + text word */
+  /* Subtle Gemini ambient spectrum (teal -> sky -> violet) */
+  --ap-aura-1: rgba(20, 184, 166, 0.11);
+  --ap-aura-2: rgba(56, 189, 248, 0.09);
+  --ap-aura-3: rgba(139, 92, 246, 0.07);
+  --ap-accent-gradient: linear-gradient(135deg, #0d9488 0%, #0284c7 58%, #6366f1 100%);
+
+  /* Verdict semantics — always paired with icon + explicit status text */
   --ap-usable-bg: #ecfdf5;
-  --ap-usable-border: #059669;
+  --ap-usable-border: #10b981;
   --ap-usable-text: #065f46;
 
   --ap-help-bg: #fffbeb;
-  --ap-help-border: #d97706;
+  --ap-help-border: #f59e0b;
   --ap-help-text: #92400e;
 
   --ap-not-usable-bg: #fef2f2;
-  --ap-not-usable-border: #dc2626;
+  --ap-not-usable-border: #ef4444;
   --ap-not-usable-text: #991b1b;
 
   --ap-unknown-bg: #f1f5f9;
-  --ap-unknown-border: #64748b;
+  --ap-unknown-border: #94a3b8;
   --ap-unknown-text: #334155;
 
-  --ap-radius: 1rem;
-  --ap-touch-min: 3.5rem; /* 56px target */
+  /* Architectural wayfinding map surfaces */
+  --ap-map-ground: #f1f5f9;
+  --ap-map-road: #e2e8f0;
+  --ap-map-building: #ffffff;
+  --ap-map-building-stroke: #cbd5e1;
+  --ap-map-path: #64748b;
+
+  --ap-radius-sm: 0.75rem;
+  --ap-radius: 1.25rem;
+  --ap-radius-lg: 1.75rem;
+  --ap-touch-min: 3.5rem;
+
+  --ap-shadow-xs: 0 1px 2px rgba(15, 23, 42, 0.04);
+  --ap-shadow-sm: 0 2px 8px -2px rgba(15, 23, 42, 0.06), 0 1px 3px -1px rgba(15, 23, 42, 0.04);
+  --ap-shadow-md: 0 12px 32px -8px rgba(15, 23, 42, 0.08), 0 4px 12px -4px rgba(15, 23, 42, 0.04);
+  --ap-shadow-omnibar: 0 10px 36px -6px rgba(13, 110, 102, 0.12), 0 2px 10px -2px rgba(15, 23, 42, 0.06);
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --ap-bg: #0b1120;
-    --ap-surface: #131c31;
-    --ap-surface-muted: #1e293b;
-    --ap-border: #334155;
-    --ap-border-strong: #94a3b8;
+html[data-theme="dark"] {
+  --ap-bg: #0b0f19;
+  --ap-bg-subtle: #101625;
+  --ap-surface: #131b2e;
+  --ap-surface-glass: rgba(19, 27, 46, 0.84);
+  --ap-surface-muted: #1b253b;
 
-    --ap-text: #f8fafc;
-    --ap-text-muted: #cbd5e1;
+  --ap-border: #26334d;
+  --ap-border-strong: #64748b;
 
-    --ap-primary: #3b82f6;
-    --ap-primary-hover: #60a5fa;
-    --ap-primary-fg: #0b1120;
-    --ap-focus: #93c5fd;
+  --ap-text: #f8fafc;
+  --ap-text-muted: #94a3b8;
 
-    --ap-usable-bg: #064e3b;
-    --ap-usable-border: #34d399;
-    --ap-usable-text: #ecfdf5;
+  --ap-primary: #2dd4bf;
+  --ap-primary-hover: #5eead4;
+  --ap-primary-fg: #042f2e;
+  --ap-primary-soft: rgba(45, 212, 191, 0.13);
+  --ap-primary-border: rgba(45, 212, 191, 0.35);
+  --ap-focus: #38bdf8;
 
-    --ap-help-bg: #78350f;
-    --ap-help-border: #fbbf24;
-    --ap-help-text: #fffbeb;
+  --ap-aura-1: rgba(45, 212, 191, 0.12);
+  --ap-aura-2: rgba(56, 189, 248, 0.09);
+  --ap-aura-3: rgba(139, 92, 246, 0.09);
+  --ap-accent-gradient: linear-gradient(135deg, #2dd4bf 0%, #38bdf8 55%, #818cf8 100%);
 
-    --ap-not-usable-bg: #7f1d1d;
-    --ap-not-usable-border: #f87171;
-    --ap-not-usable-text: #fef2f2;
+  --ap-usable-bg: rgba(16, 185, 129, 0.14);
+  --ap-usable-border: #34d399;
+  --ap-usable-text: #d1fae5;
 
-    --ap-unknown-bg: #1e293b;
-    --ap-unknown-border: #94a3b8;
-    --ap-unknown-text: #f1f5f9;
-  }
+  --ap-help-bg: rgba(245, 158, 11, 0.15);
+  --ap-help-border: #fbbf24;
+  --ap-help-text: #fef3c7;
+
+  --ap-not-usable-bg: rgba(239, 68, 68, 0.16);
+  --ap-not-usable-border: #f87171;
+  --ap-not-usable-text: #fee2e2;
+
+  --ap-unknown-bg: #1b253b;
+  --ap-unknown-border: #64748b;
+  --ap-unknown-text: #e2e8f0;
+
+  --ap-map-ground: #0f1626;
+  --ap-map-road: #1b253b;
+  --ap-map-building: #1e293b;
+  --ap-map-building-stroke: #475569;
+  --ap-map-path: #94a3b8;
+
+  --ap-shadow-xs: 0 1px 2px rgba(0, 0, 0, 0.3);
+  --ap-shadow-sm: 0 4px 14px -2px rgba(0, 0, 0, 0.35);
+  --ap-shadow-md: 0 16px 40px -8px rgba(0, 0, 0, 0.45);
+  --ap-shadow-omnibar: 0 14px 40px -6px rgba(0, 0, 0, 0.55), 0 0 0 1px rgba(45, 212, 191, 0.15);
 }

@@ -23,6 +23,10 @@ FROM node:20-alpine AS runner
 WORKDIR /app
 ENV NODE_ENV=production
 ENV PORT=8080
+ENV FFMPEG_PATH=/usr/bin/ffmpeg
+ENV LOCAL_DATA_DIR=/tmp/accesspulse-db
+ENV LOCAL_UPLOADS_DIR=/tmp/accesspulse-uploads
+ENV GOOGLE_GENAI_API_VERSION=v1beta
 
 # Install ffmpeg in runner image for evidence frame extraction
 RUN apk add --no-cache ffmpeg

@@ -11,13 +11,13 @@ interface BigButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
 
 const VARIANT_CLASSES: Record<Variant, string> = {
   primary:
-    'bg-[var(--ap-primary)] text-[var(--ap-primary-fg)] hover:bg-[var(--ap-primary-hover)] border-transparent font-bold',
+    'bg-[var(--ap-primary)] text-[var(--ap-primary-fg)] hover:bg-[var(--ap-primary-hover)] border-transparent font-semibold shadow-sm',
   secondary:
-    'bg-[var(--ap-surface)] text-[var(--ap-text)] border-[var(--ap-border-strong)] hover:bg-[var(--ap-surface-muted)] font-semibold',
+    'bg-[var(--ap-surface)] text-[var(--ap-text)] border-[var(--ap-border-strong)]/60 hover:border-[var(--ap-primary)] hover:bg-[var(--ap-surface-muted)]/60 font-semibold shadow-2xs',
   danger:
-    'bg-[var(--ap-not-usable-border)] text-white hover:opacity-90 border-transparent font-bold',
+    'bg-[#DC2626] text-white hover:bg-[#B91C1C] border-transparent font-semibold shadow-sm',
   ghost:
-    'bg-transparent text-[var(--ap-text)] border-transparent hover:bg-[var(--ap-surface-muted)] font-semibold',
+    'bg-transparent text-[var(--ap-text)] border-transparent hover:bg-[var(--ap-surface-muted)] font-medium',
 };
 
 export function BigButton({
@@ -32,7 +32,7 @@ export function BigButton({
   return (
     <button
       type={type}
-      className={`inline-flex min-h-[56px] min-w-[48px] items-center justify-center gap-2.5 rounded-2xl border-2 px-5 py-3 text-base leading-tight transition-colors disabled:cursor-not-allowed disabled:opacity-50 ${VARIANT_CLASSES[variant]} ${fullWidth ? 'w-full' : ''} ${className}`}
+      className={`inline-flex min-h-[52px] min-w-[48px] items-center justify-center gap-2.5 rounded-full border px-6 py-3 text-sm sm:text-base leading-tight transition-all active:scale-[0.99] disabled:cursor-not-allowed disabled:opacity-50 ${VARIANT_CLASSES[variant]} ${fullWidth ? 'w-full' : ''} ${className}`}
       {...props}
     >
       {icon && <span aria-hidden="true">{icon}</span>}
