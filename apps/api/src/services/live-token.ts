@@ -134,6 +134,15 @@ export function buildLiveSystemInstruction(req: LiveTokenRequest): string {
     '',
     '## Active User Session Context',
     `- Selected language: ${LANGUAGE_LABELS[req.language]} (code: ${req.language})`,
+    ...(req.language === 'mr'
+      ? [
+          '- STRICT LANGUAGE RULE: You MUST speak and output captions ONLY in natural Devanagari Marathi (मराठी). Translate every English barrier description, gate name, and place name from tool results into Marathi without inventing or altering any facts.',
+        ]
+      : req.language === 'hi'
+        ? [
+            '- STRICT LANGUAGE RULE: You MUST speak and output captions ONLY in natural Devanagari Hindi (हिन्दी). Translate every English barrier description, gate name, and place name from tool results into Hindi without inventing or altering any facts.',
+          ]
+        : []),
     `- Mobility profile: ${preset.label} (${req.profile.preset})`,
     `- Thresholds: maxStepCount=${t.maxStepCount}, maxStepHeightCm=${t.maxStepHeightCm}, canUseSteepRampAlone=${t.canUseSteepRampAlone}, needsHandrails=${t.needsHandrails}, needsTactilePaving=${t.needsTactilePaving}, needsGoodLighting=${t.needsGoodLighting}, minWidthCm=${t.minWidthCm}, maxWalkMeters=${t.maxWalkMeters}`,
     `- Speech rate preference: ${req.profile.speechRate}`,

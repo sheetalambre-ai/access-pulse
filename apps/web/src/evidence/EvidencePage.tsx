@@ -29,6 +29,7 @@ import { LoadingSkeleton } from '../components/LoadingSkeleton';
 import { ProfileQuickBar } from '../components/ProfileQuickBar';
 import { DriverHandoffCard } from '../components/DriverHandoffCard';
 import { AccessPulsePanel } from '../components/AccessPulsePanel';
+import { LatestAvailableInfoCard } from '../components/LatestAvailableInfoCard';
 import { IMPACT_STYLES, POSITIVE_META } from './evidenceUtils';
 
 export function EvidencePage() {
@@ -305,22 +306,39 @@ export function EvidencePage() {
       />
 
       {!data.audit ? (
-        <StatusCard
-          icon={<Video className="h-8 w-8" />}
-          title="No audit recorded yet"
-          description="Be the first contributor to walk this entrance from drop-off to door so people can check it for their mobility needs."
-          action={
-            <Link
-              to={`/capture?placeId=${encodeURIComponent(data.place.placeId)}&placeName=${encodeURIComponent(data.place.name)}`}
-              className="inline-flex min-h-[52px] items-center justify-center gap-2 rounded-full bg-[var(--ap-primary)] px-6 text-base font-bold text-[var(--ap-primary-fg)]"
-            >
-              <Video className="h-5 w-5" aria-hidden="true" />
-              <span>Record this entrance</span>
-            </Link>
-          }
-        />
+        <div className="space-y-4">
+          {data.latestInfo && (
+            <LatestAvailableInfoCard
+              latestInfo={data.latestInfo}
+              captureUrl={`/capture?placeId=${encodeURIComponent(data.place.placeId)}&placeName=${encodeURIComponent(data.place.name)}`}
+            />
+          )}
+          <StatusCard
+            icon={<Video className="h-8 w-8" />}
+            title="No audit recorded yet"
+            description="Be the first contributor to walk this entrance from drop-off to door so people can check it for their mobility needs."
+            action={
+              <Link
+                to={`/capture?placeId=${encodeURIComponent(data.place.placeId)}&placeName=${encodeURIComponent(data.place.name)}`}
+                className="inline-flex min-h-[52px] items-center justify-center gap-2 rounded-full bg-[var(--ap-primary)] px-6 text-base font-bold text-[var(--ap-primary-fg)]"
+              >
+                <Video className="h-5 w-5" aria-hidden="true" />
+                <span>Record this entrance</span>
+              </Link>
+            }
+          />
+        </div>
       ) : (
         <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-12 lg:gap-8">
+          {data.latestInfo && (
+            <div className="lg:col-span-12">
+              <LatestAvailableInfoCard
+                latestInfo={data.latestInfo}
+                captureUrl={`/capture?placeId=${encodeURIComponent(data.place.placeId)}&placeName=${encodeURIComponent(data.place.name)}`}
+                compact={!data.latestInfo.conflictNotice}
+              />
+            </div>
+          )}
           {/* Left Column: Cinema Video / Frame Stage, Interactive Timeline & Route Track */}
           <div className="space-y-4 lg:sticky lg:top-24 lg:col-span-7">
             <section aria-labelledby="media-heading" className="space-y-4">

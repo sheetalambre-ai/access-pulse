@@ -5,6 +5,7 @@ import {
   evaluateFindingForProfile,
   getGuidelineForBarrier,
   computeVerdict,
+  type Audit,
   type Entrance,
   type EntranceDetailResponse,
   type PlaceSummaryResponse,
@@ -13,8 +14,13 @@ import type { StorageBundle } from '../storage/index.js';
 import { requireAuth } from '../services/auth-service.js';
 import {
   fetchGooglePlaceById,
+  fetchGooglePlaceSupplement,
   searchPlacesWithBaseline,
 } from '../services/places-service.js';
+import {
+  buildLatestAvailableInformation,
+  fetchGroundedPublicWebInfo,
+} from '../services/latest-info-service.js';
 import { summarizeActivePulses } from '../services/pulse-service.js';
 import {
   buildEntranceSummaryCard,
@@ -60,6 +66,12 @@ export const placesRoutes =
         ]);
         const now = new Date();
 
+        const confirmedAuditsForInfo: Array<{
+          audit: Audit;
+          entranceLabel: string;
+          confirmedAt?: string;
+        }> = [];
+
         const cards = await Promise.all(
           entrances.map(async (entrance) => {
             const livePulse = summarizeActivePulses(
@@ -73,6 +85,11 @@ export const placesRoutes =
             if (!audit || audit.status !== 'confirmed') {
               return buildEntranceSummaryCard(entrance, [], profile, { livePulse });
             }
+            confirmedAuditsForInfo.push({
+              audit,
+              entranceLabel: entrance.label,
+              ...(entrance.latestConfirmedAt ? { confirmedAt: entrance.latestConfirmedAt } : {}),
+            });
             const findings = await storage.repo.listFindingsByAudit(audit.auditId);
             return buildEntranceSummaryCard(entrance, findings, profile, {
               auditId: audit.auditId,
@@ -89,6 +106,24 @@ export const placesRoutes =
 
         const sorted = sortEntranceCardsBestFirst(cards);
         const bestCard = sorted[0];
+
+        const hasConfirmedAudit = confirmedAuditsForInfo.length > 0;
+        const [googleSuppResult, publicWebItem] = await Promise.all([
+          fetchGooglePlaceSupplement(place.placeId, { logger: req.log, now }),
+          !hasConfirmedAudit
+            ? fetchGroundedPublicWebInfo(place, { now })
+            : Promise.resolve(null),
+        ]);
+
+        const latestInfo = buildLatestAvailableInformation({
+          place,
+          entrances: sorted,
+          audits: confirmedAuditsForInfo,
+          pulses: placePulses,
+          googleSupplement: googleSuppResult?.supplement ?? null,
+          publicWebItem,
+          now,
+        });
 
         const response: PlaceSummaryResponse = {
           place,
@@ -109,6 +144,7 @@ export const placesRoutes =
               : null,
           entrances: sorted,
           googleMapsBaseline: place.googleAccessibilityOptions,
+          latestInfo,
         };
 
         return response;
@@ -141,6 +177,34 @@ export const placesRoutes =
           ...(audit ? { segments: audit.segments, unclear: audit.unclear, routeSummary: audit.routeSummary } : {}),
         });
         const livePulse = summarizeActivePulses(entrancePulses);
+        const now = new Date();
+        const cardForInfo = buildEntranceSummaryCard(entrance, rawFindings, profile, {
+          ...(audit ? { auditId: audit.auditId, recordedAt: audit.recordedAt } : {}),
+          positives,
+          hasVideo: Boolean(audit?.videoPath),
+          livePulse,
+        });
+        const googleSuppResult = await fetchGooglePlaceSupplement(place.placeId, {
+          logger: req.log,
+          now,
+        });
+        const latestInfo = buildLatestAvailableInformation({
+          place,
+          entrances: [cardForInfo],
+          audits: audit
+            ? [
+                {
+                  audit,
+                  entranceLabel: entrance.label,
+                  ...(entrance.latestConfirmedAt ? { confirmedAt: entrance.latestConfirmedAt } : {}),
+                },
+              ]
+            : [],
+          pulses: entrancePulses,
+          livePulse,
+          googleSupplement: googleSuppResult?.supplement ?? null,
+          now,
+        });
 
         const response: EntranceDetailResponse = {
           place,
@@ -158,6 +222,7 @@ export const placesRoutes =
           unclear: audit?.unclear ?? [],
           verdict,
           livePulse,
+          latestInfo,
         };
 
         return response;

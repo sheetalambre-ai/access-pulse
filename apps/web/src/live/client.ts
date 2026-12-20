@@ -610,6 +610,7 @@ export class AccessPulseLiveClient {
     formData.append('audio', blob, `question.${ext}`);
     formData.append('language', this.language);
     formData.append('profile', JSON.stringify(this.profile));
+    formData.append('includeAudio', 'false');
     if (this.placeId) {
       formData.append('placeId', this.placeId);
     }
@@ -631,6 +632,7 @@ export class AccessPulseLiveClient {
         queryText,
         language: this.language,
         profile: this.profile,
+        includeAudio: false,
         ...(this.placeId ? { placeId: this.placeId } : {}),
       });
       await this.handleFallbackResponse(response);

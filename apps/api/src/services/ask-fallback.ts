@@ -20,6 +20,7 @@ import {
   searchPlacesWithBaseline,
 } from './places-service.js';
 import { stripTimestampsForSpeech, synthesizeSpeech } from './tts-service.js';
+import { localizeAccessibilityText } from './localize.js';
 
 export interface AskFallbackRequest {
   queryText?: string;
@@ -28,6 +29,7 @@ export interface AskFallbackRequest {
   language: LanguageCode;
   profile: MobilityProfile;
   placeId?: string;
+  includeAudio?: boolean;
 }
 
 export interface AskFallbackResponse {
@@ -515,14 +517,57 @@ function buildNoPlaceReply(queryText: string, language: LanguageCode): string {
   return `I could not find a checked place for "${clean}" — accessibility data is not recorded yet. Ask a volunteer to film the entrance.`;
 }
 
-function buildUnrecordedPlaceReply(placeName: string, language: LanguageCode): string {
+function formatRetrievedIstShort(iso: string): string {
+  try {
+    const dt = new Date(iso);
+    if (!Number.isFinite(dt.getTime())) return iso;
+    return new Intl.DateTimeFormat('en-IN', {
+      timeZone: 'Asia/Kolkata',
+      day: 'numeric',
+      month: 'long',
+      year: 'numeric',
+    }).format(dt);
+  } catch {
+    return iso.slice(0, 10);
+  }
+}
+
+function buildUnrecordedPlaceReply(place: Place, language: LanguageCode): string {
+  const retrievedOn = formatRetrievedIstShort(new Date().toISOString());
+  const opts = place.googleAccessibilityOptions ?? {};
+  const listedYes: string[] = [];
+  const listedNo: string[] = [];
+
+  const checkOpt = (val: boolean | undefined, en: string, hi: string, mr: string) => {
+    const label = language === 'hi' ? hi : language === 'mr' ? mr : en;
+    if (val === true) listedYes.push(label);
+    else if (val === false) listedNo.push(label);
+  };
+
+  checkOpt(opts.wheelchairAccessibleEntrance, 'wheelchair entrance', 'व्हीलचेयर प्रवेश', 'व्हीलचेअर प्रवेश');
+  checkOpt(opts.wheelchairAccessibleParking, 'accessible parking', 'पार्किंग', 'पार्किंग');
+  checkOpt(opts.wheelchairAccessibleRestroom, 'accessible restroom', 'शौचालय', 'स्वच्छतागृह');
+  checkOpt(opts.wheelchairAccessibleSeating, 'accessible seating', 'बैठने की व्यवस्था', 'बसण्याची सोय');
+
   if (language === 'hi') {
-    return `${placeName} का प्रवेश डेटा अभी रिकॉर्ड नहीं किया गया है। कृपया किसी स्वयंसेवक से छोटा रूट वीडियो बनवाएँ।`;
+    const baseline =
+      listedYes.length > 0 || listedNo.length > 0
+        ? `बाहरी स्रोत Google Places के अनुसार (${retrievedOn} को प्राप्त) ${listedYes.length > 0 ? `उपलब्ध: ${listedYes.join(', ')}` : ''}${listedYes.length > 0 && listedNo.length > 0 ? '; ' : ''}${listedNo.length > 0 ? `सूचीबद्ध नहीं: ${listedNo.join(', ')}` : ''}।`
+        : 'Google Places पर भी प्रवेश की पुष्टि नहीं मिली।';
+    return `${place.name} का कोई प्रमाणित प्रवेश ऑडिट अभी उपलब्ध नहीं है और हाल के कोई सामुदायिक अपडेट नहीं हैं। ${baseline} ड्रॉप-ऑफ़ से दरवाज़े तक का रास्ता स्वतंत्र रूप से सत्यापित नहीं है — गेट पर कैमरा असिस्ट से फ़ोटो जाँचें या छोटा रूट वीडियो रिकॉर्ड करें।`;
   }
   if (language === 'mr') {
-    return `${placeName} चे प्रवेशद्वार अद्याप नोंदवलेले नाही. कृपया लहान मार्ग व्हिडिओ नोंदवा.`;
+    const baseline =
+      listedYes.length > 0 || listedNo.length > 0
+        ? `बाह्य स्रोत Google Places नुसार (${retrievedOn} रोजी मिळालेले) ${listedYes.length > 0 ? `उपलब्ध: ${listedYes.join(', ')}` : ''}${listedYes.length > 0 && listedNo.length > 0 ? '; ' : ''}${listedNo.length > 0 ? `नमूद नाही: ${listedNo.join(', ')}` : ''}.`
+        : 'Google Places वरही प्रवेशाची नोंद उपलब्ध नाही.';
+    return `${place.name} चे कोणतेही पडताळलेले प्रवेशद्वार ऑडिट अद्याप उपलब्ध नाही आणि अलीकडील समुदाय अपडेट्स नाहीत. ${baseline} ड्रॉप-ऑफ ते दारापर्यंतचा मार्ग स्वतंत्रपणे तपासलेला नाही — गेटवर कॅमेरा असिस्टने फोटो तपासा किंवा लहान मार्ग व्हिडिओ नोंदवा.`;
   }
-  return `${placeName} is not recorded yet — no confirmed route video exists. Ask a volunteer or caregiver to film the entrance.`;
+  const baseline =
+    listedYes.length > 0 || listedNo.length > 0
+      ? `External source — Google Places (retrieved on ${retrievedOn}) lists ${listedYes.length > 0 ? `available: ${listedYes.join(', ')}` : ''}${listedYes.length > 0 && listedNo.length > 0 ? '; ' : ''}${listedNo.length > 0 ? `not listed: ${listedNo.join(', ')}` : ''}.`
+      : 'No Google Places accessibility attributes are listed either.';
+  return `No verified entrance audit is available yet for ${place.name}, and no recent community updates are available. ${baseline} The entrance-to-drop-off route has not been independently verified — use Camera Assist at the gate or film a 60-second route video.`;
 }
 
 function topicLabelForLang(topic: TopicDescriptor, language: LanguageCode): string {
@@ -667,7 +712,7 @@ export async function handleAskFallback(
     const entrances = await storage.repo.listEntrancesByPlace(place.placeId);
 
     if (entrances.length === 0) {
-      answerText = buildUnrecordedPlaceReply(place.name, req.language);
+      answerText = buildUnrecordedPlaceReply(place, req.language);
     } else {
       const rawRecords: HydratedEntranceRecord[] = await Promise.all(
         entrances.map(async (entrance) => {
@@ -725,7 +770,7 @@ export async function handleAskFallback(
       const cue = DETAILS_CUE[req.language];
 
       if (auditedRecords.length === 0) {
-        answerText = buildUnrecordedPlaceReply(place.name, req.language);
+        answerText = buildUnrecordedPlaceReply(place, req.language);
       } else if (gateResolution.kind === 'unrecorded_gate') {
         citedEntranceId = bestRecord.card.entrance.entranceId;
         citedFindingId = bestRecord.card.verdict.decidingFindings[0]?.findingId;
@@ -876,21 +921,29 @@ export async function handleAskFallback(
 
   answerText = stripTimestampsForSpeech(answerText);
 
+  if (req.language === 'hi' || req.language === 'mr') {
+    answerText = await localizeAccessibilityText(answerText, req.language, {
+      client: options?.client,
+    });
+  }
+
   let audioBase64 = '';
-  try {
-    const tts = await synthesizeSpeech(
-      {
-        text: answerText,
-        language: req.language,
-        speechRate: req.profile.speechRate,
-      },
-      storage,
-      { client: options?.client },
-    );
-    audioBase64 = tts.audioBuffer.toString('base64');
-  } catch {
-    // Never fail captions/text answer if TTS is unavailable or API key is missing
-    audioBase64 = '';
+  if (req.includeAudio !== false) {
+    try {
+      const tts = await synthesizeSpeech(
+        {
+          text: answerText,
+          language: req.language,
+          speechRate: req.profile.speechRate,
+        },
+        storage,
+        { client: options?.client },
+      );
+      audioBase64 = tts.audioBuffer.toString('base64');
+    } catch {
+      // Never fail captions/text answer if TTS is unavailable or API key is missing
+      audioBase64 = '';
+    }
   }
 
   return {

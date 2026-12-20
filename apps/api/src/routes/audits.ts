@@ -16,6 +16,7 @@ import {
 import { runVideoAnalysisPipeline, validateUploadedVideo } from '../analysis/index.js';
 import { MODEL_CONFIG } from '../config/models.js';
 import { requireAuth } from '../services/auth-service.js';
+import { invalidatePlaceAuditCache } from '../services/places-service.js';
 import { resolveRemediationUrls } from '../services/remediation-service.js';
 import type { StorageBundle } from '../storage/index.js';
 
@@ -469,6 +470,7 @@ export const auditsRoutes =
 
       await storage.repo.upsertAudit(updatedAudit);
       await storage.repo.upsertEntrance(updatedEntrance);
+      invalidatePlaceAuditCache(audit.placeId);
 
       return { audit: updatedAudit, entrance: updatedEntrance };
     });

@@ -11,6 +11,8 @@ import {
   LogOut,
   ShieldCheck,
   Headphones,
+  Eye,
+  Accessibility,
 } from 'lucide-react';
 import {
   PROFILE_PRESET_LIST,
@@ -22,6 +24,7 @@ import { useProfile } from '../lib/profile-context';
 import { useAnnouncer } from '../lib/live-region';
 import { useAuth } from '../lib/auth-context';
 import { useTutorial } from '../lib/tutorial-context';
+import { useAccessibility } from '../lib/accessibility-context';
 import { saveProfile } from '../lib/api';
 import { BigButton } from '../components/BigButton';
 import { CaptionedBanner } from '../components/CaptionedBanner';
@@ -55,6 +58,7 @@ export function OnboardingPage() {
   const { announce } = useAnnouncer();
   const { user, openAuthModal, logout } = useAuth();
   const { openGuide } = useTutorial();
+  const { prefs, setLowVisionMode, openPrefsModal } = useAccessibility();
   const navigate = useNavigate();
 
   const [caption, setCaption] = useState('');
@@ -164,6 +168,65 @@ export function OnboardingPage() {
 
   return (
     <div className="mx-auto max-w-4xl space-y-8 pb-8 pt-1 sm:space-y-10">
+      {/* Quick Accessibility & Display Setup (1-tap Low Vision Mode) */}
+      <section
+        aria-labelledby="onboarding-a11y-heading"
+        data-testid="onboarding-a11y-card"
+        className="ap-card flex flex-col gap-3 border-[var(--ap-primary-border)] bg-[var(--ap-primary-soft)]/50 p-4 sm:flex-row sm:items-center sm:justify-between sm:p-5"
+      >
+        <div className="flex min-w-0 items-start gap-3">
+          <span
+            className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-[var(--ap-primary)] text-[var(--ap-primary-fg)]"
+            aria-hidden="true"
+          >
+            <Accessibility className="h-5 w-5" />
+          </span>
+          <div className="min-w-0">
+            <h2
+              id="onboarding-a11y-heading"
+              className="text-base font-extrabold text-[var(--ap-text)]"
+            >
+              Quick Display &amp; Accessibility
+            </h2>
+            <p className="text-xs leading-relaxed text-[var(--ap-text-muted)] sm:text-sm">
+              Enable Low Vision Mode in one tap, or combine text size, contrast, voice-first, motion, and captions independently.
+            </p>
+          </div>
+        </div>
+
+        <div className="flex flex-wrap items-center gap-2">
+          <button
+            type="button"
+            role="switch"
+            aria-checked={prefs.lowVisionMode}
+            data-testid="onboarding-low-vision-switch"
+            onClick={() => {
+              const next = !prefs.lowVisionMode;
+              setLowVisionMode(next);
+              announce(next ? 'Low Vision Mode enabled' : 'Low Vision Mode turned off');
+            }}
+            className={`inline-flex min-h-[48px] items-center gap-2 rounded-full border px-4 text-sm font-bold transition-colors ${
+              prefs.lowVisionMode
+                ? 'border-[var(--ap-primary)] bg-[var(--ap-primary)] text-[var(--ap-primary-fg)]'
+                : 'border-[var(--ap-border-strong)] bg-[var(--ap-surface)] text-[var(--ap-text)] hover:border-[var(--ap-primary)]'
+            }`}
+          >
+            <Eye className="h-4 w-4 shrink-0" aria-hidden="true" />
+            <span>{prefs.lowVisionMode ? 'Low Vision: On' : 'Low Vision Mode'}</span>
+          </button>
+
+          <button
+            type="button"
+            data-testid="onboarding-open-a11y-btn"
+            onClick={openPrefsModal}
+            className="inline-flex min-h-[48px] items-center gap-2 rounded-full border border-[var(--ap-border-strong)] bg-[var(--ap-surface)] px-4 text-sm font-bold text-[var(--ap-text)] transition-colors hover:border-[var(--ap-primary)]"
+          >
+            <SlidersHorizontal className="h-4 w-4 shrink-0 text-[var(--ap-primary)]" aria-hidden="true" />
+            <span>All settings</span>
+          </button>
+        </div>
+      </section>
+
       {/* Conversational Welcome & Language Selector */}
       <section aria-labelledby="lang-heading" className="ap-animate-fade-up space-y-5">
         <div className="space-y-2">

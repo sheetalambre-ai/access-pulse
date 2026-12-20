@@ -314,3 +314,166 @@
     color: #000000 !important;
   }
 }
+
+/* =====================================================================
+ * Accessibility & Display Preferences (independently combinable)
+ * ===================================================================== */
+
+/* Multiple text scaling levels (root rem scale) */
+html[data-text-scale="large"] {
+  font-size: 112.5%;
+}
+html[data-text-scale="xlarge"] {
+  font-size: 125%;
+}
+html[data-text-scale="xxlarge"] {
+  font-size: 137.5%;
+}
+
+/* High contrast / simplified strip decorative ambient mesh */
+html[data-contrast="high"] .ap-ambient-bg,
+html[data-simplified="true"] .ap-ambient-bg {
+  background-image: none;
+}
+
+html[data-contrast="high"] .ap-text-gradient {
+  background: none;
+  -webkit-background-clip: initial;
+  background-clip: initial;
+  color: var(--ap-text);
+}
+
+html[data-contrast="high"] .ap-glass {
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+  background-color: var(--ap-surface);
+}
+
+/* Stronger borders & focus indicators */
+html[data-strong-focus="true"] :focus-visible {
+  outline: 3.5px solid var(--ap-focus);
+  outline-offset: 3px;
+}
+
+html[data-strong-focus="true"] .ap-card,
+html[data-strong-focus="true"] input:not([type="file"]):not(.ap-omnibar-input),
+html[data-strong-focus="true"] select,
+html[data-strong-focus="true"] textarea,
+html[data-strong-focus="true"] .ap-omnibar {
+  border-width: 2px;
+  border-color: var(--ap-border-strong);
+}
+
+html[data-strong-focus="true"] .ap-omnibar input {
+  border-width: 0;
+}
+
+html[data-strong-focus="true"] button:not(.skip-link),
+html[data-strong-focus="true"] a[class*="border"] {
+  border-width: 2px;
+}
+
+/* Larger icons & interactive controls (keep mobile header safe on 390px) */
+html[data-larger-controls="true"] main button,
+html[data-larger-controls="true"] [role="dialog"] button,
+html[data-larger-controls="true"] main a[class*="min-h-[48px]"] {
+  min-height: 56px;
+}
+
+html[data-larger-controls="true"] button svg,
+html[data-larger-controls="true"] nav a svg {
+  transform: scale(1.15);
+}
+
+@media (max-width: 639px) {
+  html[data-larger-controls="true"] header button,
+  html[data-larger-controls="true"] header a,
+  html[data-text-scale="large"] header button,
+  html[data-text-scale="xlarge"] header button,
+  html[data-text-scale="xxlarge"] header button {
+    width: 48px;
+    height: 48px;
+    min-width: 48px;
+    min-height: 48px;
+  }
+  html[data-text-scale="large"] header a[href="/onboarding"],
+  html[data-text-scale="xlarge"] header a[href="/onboarding"],
+  html[data-text-scale="xxlarge"] header a[href="/onboarding"] {
+    min-width: 48px;
+    min-height: 48px;
+    padding-left: 0.375rem;
+    padding-right: 0.375rem;
+  }
+  html[data-text-scale="xlarge"] header a[href="/"] span,
+  html[data-text-scale="xxlarge"] header a[href="/"] span {
+    font-size: 0.875rem;
+  }
+  html[data-larger-controls="true"] header button svg {
+    transform: scale(1.05);
+  }
+}
+
+/* Reduced motion preference override (disables non-essential motion, keeps crisp static feedback) */
+html[data-motion="reduced"] *,
+html[data-motion="reduced"] *::before,
+html[data-motion="reduced"] *::after {
+  animation: none !important;
+  transition-duration: 0.01ms !important;
+  scroll-behavior: auto !important;
+}
+
+html[data-motion="reduced"] .ap-card-interactive:hover {
+  transform: none;
+}
+
+html[data-motion="reduced"] .ap-pulse-halo {
+  display: none;
+}
+
+/* Simplified interface — hide secondary decorative clutter without hiding essential actions */
+html[data-simplified="true"] .ap-secondary-detail {
+  display: none !important;
+}
+
+/* Sculpted Porcelain-Obsidian-Teal Telemetry Components (Stitch redesign) */
+@keyframes ap-wave-drift {
+  0%,
+  100% {
+    transform: translateY(0px);
+  }
+  50% {
+    transform: translateY(-3px);
+  }
+}
+
+.ap-sculpt-ring {
+  background: var(--ap-surface);
+  border: 1px solid var(--ap-border);
+  box-shadow: var(--ap-shadow-sculpt);
+}
+
+html[data-contrast="high"] .ap-sculpt-ring,
+html[data-strong-focus="true"] .ap-sculpt-ring {
+  border-width: 2px;
+  border-color: var(--ap-border-strong);
+  box-shadow: none;
+}
+
+.ap-wave-ribbon {
+  animation: ap-wave-drift 7s ease-in-out infinite;
+}
+
+html[data-contrast="high"] .ap-wave-ribbon,
+html[data-simplified="true"] .ap-wave-ribbon {
+  display: none !important;
+}
+
+@media print {
+  .ap-wave-ribbon {
+    display: none !important;
+  }
+  .ap-sculpt-ring {
+    box-shadow: none !important;
+    border-color: #000000 !important;
+  }
+}

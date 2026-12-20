@@ -11,6 +11,9 @@ export {
 export { useVoiceSession, type UseVoiceSessionOptions } from './useVoiceSession';
 export {
   detectBargeInCommand,
+  isSpeakingPaused,
+  pauseSpeaking,
+  resumeSpeaking,
   speakWithFallback,
   stopSpeaking,
   type BargeInCommand,

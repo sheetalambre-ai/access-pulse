@@ -13,7 +13,8 @@ import { GcsMediaStorage } from '../src/storage/gcs-media.js';
 import type { StorageBundle } from '../src/storage/types.js';
 import { searchPlacesWithBaseline } from '../src/services/places-service.js';
 import { LIVE_VOICE_TOOLS, mintLiveEphemeralToken } from '../src/services/live-token.js';
-import { ensureWavBuffer, synthesizeSpeech } from '../src/services/tts-service.js';
+import { ensureWavBuffer, synthesizeSpeech, clearMemoryTtsCache } from '../src/services/tts-service.js';
+import { clearLocalizeCache } from '../src/services/localize.js';
 import { handleAskFallback } from '../src/services/ask-fallback.js';
 import { ServiceError } from '../src/services/errors.js';
 import { PULSE_TTL_MS, summarizeActivePulses } from '../src/services/pulse-service.js';
@@ -415,6 +416,109 @@ describe('AccessPulse Agent B services & storage adapters', () => {
       );
       expect(mrRes.citedPlaceId).toBe('place_ruby_hall_pune');
       expect(mrRes.citedEntranceId).toBe('ent_ruby_east');
+    });
+
+    it('localizes Marathi and Hindi answers without raw English barriers and respects includeAudio: false', async () => {
+      clearLocalizeCache();
+      const mrRes = await handleAskFallback(
+        {
+          queryText: 'मी रुबी हॉल क्लिनिकमध्ये जाऊ शकतो का?',
+          language: 'mr',
+          profile: createProfileFromPreset('manual_wheelchair', 'mr'),
+          includeAudio: false,
+        },
+        storage,
+      );
+      expect(mrRes.audioBase64).toBe('');
+      expect(mrRes.answerText).toContain('रुबी हॉल क्लिनिक');
+      expect(mrRes.answerText).not.toContain('Partially uncovered storm drain');
+      expect(mrRes.answerText).not.toContain('Three concrete steps');
+
+      const hiRes = await handleAskFallback(
+        {
+          queryText: 'क्या मैं रूबी हॉल क्लिनिक जा सकता हूँ?',
+          language: 'hi',
+          profile: createProfileFromPreset('manual_wheelchair', 'hi'),
+          includeAudio: false,
+        },
+        storage,
+      );
+      expect(hiRes.audioBase64).toBe('');
+      expect(hiRes.answerText).toContain('रूबी हॉल क्लिनिक');
+      expect(hiRes.answerText).not.toContain('Partially uncovered storm drain');
+      expect(hiRes.answerText).not.toContain('Three concrete steps');
+    });
+
+    it('reports real Google Maps baseline honestly for unfilmed places without hallucinating', async () => {
+      const unfilmed: Place = {
+        placeId: 'place_unfilmed_test',
+        name: 'Pune Test Plaza',
+        formattedAddress: 'FC Road, Pune',
+        location: { lat: 18.52, lng: 73.84 },
+        googleAccessibilityOptions: {
+          wheelchairAccessibleEntrance: true,
+          wheelchairAccessibleParking: false,
+        },
+        updatedAt: new Date().toISOString(),
+      };
+      await storage.repo.upsertPlace(unfilmed);
+
+      const res = await handleAskFallback(
+        {
+          queryText: 'Pune Test Plaza',
+          language: 'en',
+          profile: createProfileFromPreset('manual_wheelchair', 'en'),
+          placeId: 'place_unfilmed_test',
+          includeAudio: false,
+        },
+        storage,
+      );
+      expect(res.answerText).toContain('No verified entrance audit is available yet');
+      expect(res.answerText).toContain('Google Places');
+      expect(res.answerText).toContain('not been independently verified');
+      expect(res.answerText).toContain('available: wheelchair entrance');
+      expect(res.answerText).toContain('not listed: accessible parking');
+      expect(res.answerText).not.toContain('restroom');
+    });
+
+    it('serves repeated TTS synthesis from in-memory LRU cache without re-reading storage', async () => {
+      clearMemoryTtsCache();
+      const fakeGen = {
+        models: {
+          generateContent: vi.fn().mockResolvedValue({
+            candidates: [
+              {
+                content: {
+                  parts: [
+                    {
+                      inlineData: {
+                        data: Buffer.from('0123456789abcdef').toString('base64'),
+                        mimeType: 'audio/L16;rate=24000',
+                      },
+                    },
+                  ],
+                },
+              },
+            ],
+          }),
+        },
+      };
+
+      const first = await synthesizeSpeech(
+        { text: 'Hello cache test', language: 'en', speechRate: 1.0 },
+        storage,
+        { client: fakeGen as never },
+      );
+      expect(first.cached).toBe(false);
+      expect(fakeGen.models.generateContent).toHaveBeenCalledTimes(1);
+
+      const second = await synthesizeSpeech(
+        { text: 'Hello cache test', language: 'en', speechRate: 1.0 },
+        storage,
+        { client: fakeGen as never },
+      );
+      expect(second.cached).toBe(true);
+      expect(fakeGen.models.generateContent).toHaveBeenCalledTimes(1);
     });
   });
 

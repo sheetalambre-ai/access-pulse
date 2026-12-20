@@ -16,11 +16,18 @@ export interface UseGoogleMapsModeResult {
   reportMapError: (reason: string) => void;
 }
 
-function getInitialState(): {
+function getInitialState(preferSchematic = false): {
   preferredMode: MapMode;
   status: GoogleMapsStatus;
   fallbackNotice: string | null;
 } {
+  if (preferSchematic) {
+    return {
+      preferredMode: 'schematic',
+      status: getGoogleMaps() ? 'ready' : 'idle',
+      fallbackNotice: 'Accessible schematic map selected for screen-reader support.',
+    };
+  }
   if (getGoogleMaps()) {
     return { preferredMode: 'google', status: 'ready', fallbackNotice: null };
   }
@@ -34,9 +41,23 @@ function getInitialState(): {
   return { preferredMode: 'google', status: 'loading', fallbackNotice: null };
 }
 
-export function useGoogleMapsMode(): UseGoogleMapsModeResult {
-  const [state, setState] = useState(getInitialState);
+export function useGoogleMapsMode(options?: { preferSchematic?: boolean }): UseGoogleMapsModeResult {
+  const preferSchematic = Boolean(options?.preferSchematic);
+  const [state, setState] = useState(() => getInitialState(preferSchematic));
   const { preferredMode, status, fallbackNotice } = state;
+
+  useEffect(() => {
+    if (!preferSchematic) return;
+    setState((prev) =>
+      prev.preferredMode === 'schematic'
+        ? prev
+        : {
+            ...prev,
+            preferredMode: 'schematic',
+            fallbackNotice: 'Accessible schematic map selected for screen-reader support.',
+          },
+    );
+  }, [preferSchematic]);
 
   useEffect(() => {
     if (preferredMode !== 'google' || status === 'ready' || status === 'unavailable') {

@@ -5,6 +5,7 @@ import {
   ArrowRight,
   ChevronDown,
   ChevronUp,
+  Compass,
   Headphones,
   ShieldCheck,
   Sparkles,
@@ -13,6 +14,7 @@ import {
 import type { LanguageCode } from '@accesspulse/shared';
 import { useI18n } from '../lib/i18n';
 import { useTutorial } from '../lib/tutorial-context';
+import { SculptedMetricRing } from './PulseVisuals';
 
 const COLLAPSE_STORAGE_KEY = 'accesspulse_explainer_collapsed';
 
@@ -129,7 +131,7 @@ function readInitialCollapsed(): boolean {
  */
 export function AccessPulseExplainer() {
   const { language } = useI18n();
-  const { openGuide } = useTutorial();
+  const { openGuide, startTour } = useTutorial();
   const copy = COPY[language];
 
   const [collapsed, setCollapsed] = useState<boolean>(readInitialCollapsed);
@@ -186,7 +188,7 @@ export function AccessPulseExplainer() {
     >
       <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
         <div className="space-y-1">
-          <p className="inline-flex items-center gap-1.5 text-xs font-extrabold uppercase tracking-wider text-[var(--ap-primary)]">
+          <p className="ap-secondary-detail inline-flex items-center gap-1.5 text-xs font-extrabold uppercase tracking-wider text-[var(--ap-primary)]">
             <Sparkles className="h-3.5 w-3.5" aria-hidden="true" />
             <span>{copy.eyebrow}</span>
           </p>
@@ -196,7 +198,7 @@ export function AccessPulseExplainer() {
           >
             {copy.heading}
           </h2>
-          <p className="text-sm text-[var(--ap-text-muted)] sm:text-base">
+          <p className="ap-secondary-detail text-sm text-[var(--ap-text-muted)] sm:text-base">
             {copy.subheading}
           </p>
         </div>
@@ -216,21 +218,32 @@ export function AccessPulseExplainer() {
       {/* Two-column visual definition cards */}
       <div className="mt-5 grid grid-cols-1 gap-4 md:grid-cols-2">
         <article className="ap-animate-fade-up ap-stagger-2 flex flex-col gap-3 rounded-[var(--ap-radius)] border border-[var(--ap-primary-border)] bg-[var(--ap-primary-soft)]/70 p-4 sm:p-5">
-          <div className="flex items-center gap-3">
-            <span
-              className="ap-animate-float flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-[var(--ap-primary)] text-[var(--ap-primary-fg)] shadow-sm"
-              aria-hidden="true"
-            >
-              <ShieldCheck className="h-6 w-6" />
-            </span>
-            <div>
-              <p className="text-[11px] font-extrabold uppercase tracking-widest text-[var(--ap-primary)]">
-                {copy.accessLabel}
-              </p>
-              <h3 className="text-base font-extrabold text-[var(--ap-text)] sm:text-lg">
-                {copy.accessTitle}
-              </h3>
+          <div className="flex items-center justify-between gap-3">
+            <div className="flex items-center gap-3">
+              <span
+                className="ap-animate-float flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-[var(--ap-primary)] text-[var(--ap-primary-fg)] shadow-sm"
+                aria-hidden="true"
+              >
+                <ShieldCheck className="h-6 w-6" />
+              </span>
+              <div>
+                <p className="text-[11px] font-extrabold uppercase tracking-widest text-[var(--ap-primary)]">
+                  {copy.accessLabel}
+                </p>
+                <h3 className="text-base font-extrabold text-[var(--ap-text)] sm:text-lg">
+                  {copy.accessTitle}
+                </h3>
+              </div>
             </div>
+            <SculptedMetricRing
+              value={100}
+              max={100}
+              displayValue="100m"
+              label="Range"
+              tone="teal"
+              size="sm"
+              className="ap-secondary-detail shrink-0"
+            />
           </div>
           <p className="text-sm leading-relaxed text-[var(--ap-text)]">
             {copy.accessBody}
@@ -242,22 +255,33 @@ export function AccessPulseExplainer() {
         </article>
 
         <article className="ap-animate-fade-up ap-stagger-3 flex flex-col gap-3 rounded-[var(--ap-radius)] border border-[var(--ap-usable-border)]/50 bg-[var(--ap-usable-bg)]/80 p-4 sm:p-5">
-          <div className="flex items-center gap-3">
-            <span
-              className="relative flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-[var(--ap-surface)] text-[var(--ap-usable-text)] shadow-sm"
-              aria-hidden="true"
-            >
-              <span className="ap-pulse-halo absolute inset-0 rounded-2xl bg-[var(--ap-usable-border)]/45" />
-              <Activity className="relative h-6 w-6" />
-            </span>
-            <div>
-              <p className="text-[11px] font-extrabold uppercase tracking-widest text-[var(--ap-usable-text)]">
-                {copy.pulseLabel}
-              </p>
-              <h3 className="text-base font-extrabold text-[var(--ap-text)] sm:text-lg">
-                {copy.pulseTitle}
-              </h3>
+          <div className="flex items-center justify-between gap-3">
+            <div className="flex items-center gap-3">
+              <span
+                className="relative flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-[var(--ap-surface)] text-[var(--ap-usable-text)] shadow-sm"
+                aria-hidden="true"
+              >
+                <span className="ap-pulse-halo absolute inset-0 rounded-2xl bg-[var(--ap-usable-border)]/45" />
+                <Activity className="relative h-6 w-6" />
+              </span>
+              <div>
+                <p className="text-[11px] font-extrabold uppercase tracking-widest text-[var(--ap-usable-text)]">
+                  {copy.pulseLabel}
+                </p>
+                <h3 className="text-base font-extrabold text-[var(--ap-text)] sm:text-lg">
+                  {copy.pulseTitle}
+                </h3>
+              </div>
             </div>
+            <SculptedMetricRing
+              value={6}
+              max={6}
+              displayValue="6h"
+              label="Live TTL"
+              tone="usable"
+              size="sm"
+              className="ap-secondary-detail shrink-0"
+            />
           </div>
           <p className="text-sm leading-relaxed text-[var(--ap-text)]">
             {copy.pulseBody}
@@ -273,7 +297,7 @@ export function AccessPulseExplainer() {
       </div>
 
       {/* Compact 3-step visual quick-start strip */}
-      <div className="mt-5 rounded-2xl border border-[var(--ap-border)] bg-[var(--ap-surface-muted)]/50 p-3.5 sm:p-4">
+      <div className="ap-secondary-detail mt-5 rounded-2xl border border-[var(--ap-border)] bg-[var(--ap-surface-muted)]/50 p-3.5 sm:p-4">
         <p className="mb-2.5 text-xs font-bold uppercase tracking-wider text-[var(--ap-text-muted)]">
           {copy.stepsHeading}
         </p>
@@ -302,6 +326,22 @@ export function AccessPulseExplainer() {
         >
           <Headphones className="h-4 w-4 shrink-0" aria-hidden="true" />
           <span>{copy.audioCta}</span>
+        </button>
+
+        <button
+          type="button"
+          onClick={startTour}
+          data-testid="start-interactive-tour-btn"
+          className="inline-flex min-h-[48px] items-center justify-center gap-2 rounded-full border border-[var(--ap-primary)] bg-[var(--ap-primary-soft)] px-5 text-sm font-bold text-[var(--ap-primary)] transition-colors hover:bg-[var(--ap-primary)] hover:text-[var(--ap-primary-fg)]"
+        >
+          <Compass className="h-4 w-4 shrink-0" aria-hidden="true" />
+          <span>
+            {language === 'hi'
+              ? 'इंटरैक्टिव टूर शुरू करें'
+              : language === 'mr'
+                ? 'इंटरअ‍ॅक्टिव्ह टूर सुरू करा'
+                : 'Start Interactive Tour'}
+          </span>
         </button>
 
         <Link

@@ -5,6 +5,7 @@ import {
   type LiveSessionStatus,
 } from './client';
 import { mergeVoicePrefs, readVoicePrefs, writeVoicePrefs } from './prefs';
+import { pauseSpeaking, resumeSpeaking } from './speech';
 
 export interface UseVoiceSessionOptions {
   language: LanguageCode;
@@ -24,10 +25,15 @@ const INITIAL_STATUS: LiveSessionStatus = {
 export function useVoiceSession({ language, profile, placeId }: UseVoiceSessionOptions) {
   const [status, setStatus] = useState<LiveSessionStatus>(INITIAL_STATUS);
   const [handsFree, setHandsFreeState] = useState<boolean>(() => readVoicePrefs().handsFree);
+  const [paused, setPaused] = useState(false);
   const clientRef = useRef<AccessPulseLiveClient | null>(null);
 
   const effectiveProfile = useMemo(
-    () => mergeVoicePrefs(profile, { handsFree }),
+    () =>
+      mergeVoicePrefs(profile, {
+        handsFree,
+        speechRate: Number.isFinite(profile.speechRate) ? profile.speechRate : readVoicePrefs().speechRate,
+      }),
     [profile, handsFree],
   );
 
@@ -91,22 +97,35 @@ export function useVoiceSession({ language, profile, placeId }: UseVoiceSessionO
   );
 
   const stopSpeech = useCallback(() => {
+    setPaused(false);
     clientRef.current?.stopSpeaking();
   }, []);
 
+  const togglePauseSpeech = useCallback(() => {
+    if (paused) {
+      resumeSpeaking();
+      setPaused(false);
+    } else if (pauseSpeaking()) {
+      setPaused(true);
+    }
+  }, [paused]);
+
   const repeatLast = useCallback(async () => {
+    setPaused(false);
     await clientRef.current?.repeatLast();
   }, []);
 
   return {
     ...status,
     handsFree,
+    paused,
     setHandsFree,
     effectiveProfile,
     toggleTalk,
     sendTextQuery,
     sendCameraSnapshot,
     stopSpeech,
+    togglePauseSpeech,
     repeatLast,
   };
 }

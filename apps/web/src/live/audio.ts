@@ -284,6 +284,30 @@ export function stopHtmlAudio(): void {
   }
 }
 
+export function pauseHtmlAudio(): boolean {
+  if (!activeAudioEl || activeAudioEl.paused) return false;
+  try {
+    activeAudioEl.pause();
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+export function resumeHtmlAudio(): boolean {
+  if (!activeAudioEl || !activeAudioEl.paused) return false;
+  try {
+    void activeAudioEl.play().catch(() => undefined);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+export function isHtmlAudioPaused(): boolean {
+  return Boolean(activeAudioEl && activeAudioEl.paused);
+}
+
 export async function playAudioBlob(blob: Blob, playbackRate = 1.0): Promise<void> {
   stopHtmlAudio();
   const url = URL.createObjectURL(blob);

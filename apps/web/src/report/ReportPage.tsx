@@ -29,6 +29,7 @@ import {
   REMEDIATION_STATUS_META,
   RemediationTracker,
 } from '../components/RemediationTracker';
+import { EditorialMetricBar, SculptedMetricRing } from '../components/PulseVisuals';
 
 type PriorityLevel = 'P0' | 'P1' | 'P2';
 
@@ -403,66 +404,65 @@ export function ReportPage() {
             {report.summary}
           </p>
 
-          {/* Visual Stacked Severity Bar & Priority Tiles */}
-          <div className="space-y-3">
+          {/* Sculpted Radial Dials & Priority Bars (Stitch redesign) */}
+          <div className="space-y-4">
+            <div
+              className="grid grid-cols-2 gap-4 rounded-2xl border border-[var(--ap-border)] bg-[var(--ap-bg-subtle)]/70 p-4 sm:grid-cols-4"
+              aria-label="Issue counts by priority"
+            >
+              <SculptedMetricRing
+                value={counts.P0}
+                max={totalFixes}
+                label={PRIORITY_META.P0.label}
+                tone="danger"
+                size="md"
+              />
+              <SculptedMetricRing
+                value={counts.P1}
+                max={totalFixes}
+                label={PRIORITY_META.P1.label}
+                tone="help"
+                size="md"
+              />
+              <SculptedMetricRing
+                value={counts.P2}
+                max={totalFixes}
+                label={PRIORITY_META.P2.label}
+                tone="charcoal"
+                size="md"
+              />
+              <SculptedMetricRing
+                value={remediationCounts.verified_fixed}
+                max={totalFixes}
+                label="Verified fixed"
+                sublabel="With proof"
+                tone="usable"
+                size="md"
+              />
+            </div>
+
             {sortedFixList.length > 0 && (
-              <div
-                aria-hidden="true"
-                className="no-print flex h-2.5 w-full gap-1 overflow-hidden rounded-full bg-[var(--ap-surface-muted)]"
-              >
-                {counts.P0 > 0 && (
-                  <div
-                    style={{
-                      width: `${(counts.P0 / totalFixes) * 100}%`,
-                      backgroundColor: 'var(--ap-not-usable-border)',
-                    }}
-                    className="h-full rounded-full"
-                  />
-                )}
-                {counts.P1 > 0 && (
-                  <div
-                    style={{
-                      width: `${(counts.P1 / totalFixes) * 100}%`,
-                      backgroundColor: 'var(--ap-help-border)',
-                    }}
-                    className="h-full rounded-full"
-                  />
-                )}
-                {counts.P2 > 0 && (
-                  <div
-                    style={{
-                      width: `${(counts.P2 / totalFixes) * 100}%`,
-                      backgroundColor: 'var(--ap-unknown-border)',
-                    }}
-                    className="h-full rounded-full"
-                  />
-                )}
+              <div className="ap-secondary-detail grid grid-cols-1 gap-3 rounded-2xl border border-[var(--ap-border)] bg-[var(--ap-surface)] p-4 sm:grid-cols-3">
+                <EditorialMetricBar
+                  label={PRIORITY_META.P0.label}
+                  count={counts.P0}
+                  total={totalFixes}
+                  tone="danger"
+                />
+                <EditorialMetricBar
+                  label={PRIORITY_META.P1.label}
+                  count={counts.P1}
+                  total={totalFixes}
+                  tone="help"
+                />
+                <EditorialMetricBar
+                  label={PRIORITY_META.P2.label}
+                  count={counts.P2}
+                  total={totalFixes}
+                  tone="charcoal"
+                />
               </div>
             )}
-
-            <div className="grid grid-cols-3 gap-3" aria-label="Issue counts by priority">
-              {(['P0', 'P1', 'P2'] as const).map((level) => {
-                const meta = PRIORITY_META[level];
-                return (
-                  <div
-                    key={level}
-                    style={{
-                      backgroundColor: meta.bg,
-                      borderColor: meta.border,
-                      color: meta.text,
-                    }}
-                    className="report-badge rounded-2xl border px-3 py-3 text-center sm:px-4 sm:py-4"
-                  >
-                    <span className="block text-2xl font-extrabold leading-none tabular-nums sm:text-3xl">
-                      {counts[level]}
-                    </span>
-                    <span className="mt-1.5 block text-xs font-bold leading-tight">
-                      {meta.label}
-                    </span>
-                  </div>
-                );
-              })}
-            </div>
           </div>
 
           {/* Remediation Progress Summary Bar */}

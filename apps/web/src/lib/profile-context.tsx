@@ -37,6 +37,9 @@ interface ProfileContextValue {
   hasCompletedOnboarding: boolean;
   switchPreset: (preset: ProfilePresetId) => void;
   updateThresholds: (patch: Partial<MobilityThresholds>) => void;
+  updateProfileSettings: (
+    patch: Partial<Pick<MobilityProfile, 'speechRate' | 'handsFree' | 'accessibility'>>,
+  ) => void;
   completeOnboarding: () => void;
 }
 
@@ -58,6 +61,7 @@ const ProfileContext = createContext<ProfileContextValue>({
   hasCompletedOnboarding: false,
   switchPreset: () => undefined,
   updateThresholds: () => undefined,
+  updateProfileSettings: () => undefined,
   completeOnboarding: () => undefined,
 });
 
@@ -126,9 +130,15 @@ export function ProfileProvider({ children }: { children: ReactNode }) {
 
   const switchPreset = useCallback(
     (preset: ProfilePresetId) => {
-      persist(createProfileFromPreset(preset, language, uid));
+      const next = createProfileFromPreset(preset, language, uid);
+      persist({
+        ...next,
+        speechRate: profile.speechRate,
+        handsFree: profile.handsFree,
+        ...(profile.accessibility ? { accessibility: profile.accessibility } : {}),
+      });
     },
-    [language, persist, uid],
+    [language, persist, profile.accessibility, profile.handsFree, profile.speechRate, uid],
   );
 
   const updateThresholds = useCallback(
@@ -138,6 +148,18 @@ export function ProfileProvider({ children }: { children: ReactNode }) {
         uid,
         language,
         thresholds: { ...profile.thresholds, ...patch },
+      });
+    },
+    [language, persist, profile, uid],
+  );
+
+  const updateProfileSettings = useCallback(
+    (patch: Partial<Pick<MobilityProfile, 'speechRate' | 'handsFree' | 'accessibility'>>) => {
+      persist({
+        ...profile,
+        uid,
+        language,
+        ...patch,
       });
     },
     [language, persist, profile, uid],
@@ -159,6 +181,7 @@ export function ProfileProvider({ children }: { children: ReactNode }) {
         hasCompletedOnboarding,
         switchPreset,
         updateThresholds,
+        updateProfileSettings,
         completeOnboarding,
       }}
     >

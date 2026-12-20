@@ -1,12 +1,14 @@
 import { useEffect, useState, type ReactNode } from 'react';
 import { Link, useLocation } from 'react-router-dom';
-import { Mic, Video, UserCircle2, Sparkles, Sun, Moon, LogIn, LogOut, WifiOff, Headphones } from 'lucide-react';
+import { Mic, Video, UserCircle2, Sparkles, Sun, Moon, LogIn, LogOut, WifiOff, Headphones, Accessibility } from 'lucide-react';
 import { PROFILE_PRESETS } from '@accesspulse/shared';
 import { useI18n } from '../lib/i18n';
 import { useProfile } from '../lib/profile-context';
 import { useTheme } from '../lib/theme-context';
 import { useAuth } from '../lib/auth-context';
+import { useAccessibility } from '../lib/accessibility-context';
 import { TutorialProvider, useTutorial } from '../lib/tutorial-context';
+import { AccessibilityPreferencesModal } from './AccessibilityPreferencesModal';
 
 export function AppShell({ children }: { children: ReactNode }) {
   return (
@@ -23,6 +25,7 @@ function AppShellInner({ children }: { children: ReactNode }) {
   const { theme, toggleTheme } = useTheme();
   const { user, openAuthModal, logout } = useAuth();
   const { openGuide } = useTutorial();
+  const { openPrefsModal, prefs } = useAccessibility();
   const [isOffline, setIsOffline] = useState<boolean>(() =>
     typeof navigator !== 'undefined' ? navigator.onLine === false : false,
   );
@@ -73,24 +76,24 @@ function AppShellInner({ children }: { children: ReactNode }) {
       </a>
 
       <header className="no-print ap-glass sticky top-0 z-30 border-b border-[var(--ap-border)]">
-        <div className="mx-auto flex max-w-7xl items-center justify-between gap-2 px-3 py-2.5 sm:gap-3 sm:px-6 lg:px-8">
+        <div className="mx-auto flex max-w-7xl items-center justify-between gap-1.5 px-2.5 py-2.5 sm:gap-3 sm:px-6 lg:px-8">
           {/* Brand */}
           <Link
             to="/"
-            className="inline-flex min-h-[48px] shrink-0 items-center gap-2 rounded-xl pr-1 text-[var(--ap-text)] transition-opacity hover:opacity-90 sm:gap-2.5 sm:pr-2"
+            className="inline-flex min-h-[48px] shrink-0 items-center gap-1.5 rounded-xl pr-1 text-[var(--ap-text)] transition-opacity hover:opacity-90 sm:gap-2.5 sm:pr-2"
           >
             <span
               style={{ background: 'var(--ap-accent-gradient)' }}
-              className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl text-white shadow-sm"
+              className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl text-white shadow-sm sm:h-9 sm:w-9"
               aria-hidden="true"
             >
-              <Sparkles className="h-4.5 w-4.5" />
+              <Sparkles className="h-4 w-4 sm:h-4.5 sm:w-4.5" />
             </span>
             <span className="flex flex-col leading-none">
-              <span className="text-[15px] font-extrabold tracking-tight sm:text-base">
+              <span className="text-sm font-extrabold tracking-tight sm:text-base">
                 {t('appName')}
               </span>
-              <span className="mt-0.5 hidden text-[11px] font-medium text-[var(--ap-text-muted)] sm:block">
+              <span className="ap-secondary-detail mt-0.5 hidden text-[11px] font-medium text-[var(--ap-text-muted)] sm:block">
                 Last 100m Companion
               </span>
             </span>
@@ -99,6 +102,7 @@ function AppShellInner({ children }: { children: ReactNode }) {
           {/* Desktop Centered Navigation */}
           <nav
             aria-label="Desktop navigation"
+            data-testid="tour-primary-nav"
             className="hidden items-center gap-1 rounded-full border border-[var(--ap-border)] bg-[var(--ap-surface-muted)]/70 p-1 md:flex"
           >
             {navItems.map(({ to, label, Icon, active }) => (
@@ -118,8 +122,24 @@ function AppShellInner({ children }: { children: ReactNode }) {
             ))}
           </nav>
 
-          {/* Right Controls: Audio Guide + Contributor Auth (lg+) + Profile/Language Pill + Theme Toggle */}
-          <div className="flex items-center gap-1.5 sm:gap-2">
+          {/* Right Controls: Accessibility + Audio Guide + Contributor Auth (lg+) + Profile/Language Pill + Theme Toggle */}
+          <div className="flex items-center gap-1 sm:gap-2">
+            <button
+              type="button"
+              onClick={openPrefsModal}
+              data-testid="open-a11y-prefs-btn"
+              aria-label="Accessibility and display preferences"
+              title="Accessibility and display preferences"
+              className={`inline-flex h-12 w-12 shrink-0 items-center justify-center gap-1.5 rounded-full border text-xs font-bold shadow-2xs transition-colors sm:w-auto sm:px-3.5 ${
+                prefs.lowVisionMode || prefs.highContrast
+                  ? 'border-[var(--ap-primary)] bg-[var(--ap-primary)] text-[var(--ap-primary-fg)]'
+                  : 'border-[var(--ap-border-strong)]/70 bg-[var(--ap-surface)] text-[var(--ap-text)] hover:border-[var(--ap-primary)] hover:bg-[var(--ap-primary-soft)]'
+              }`}
+            >
+              <Accessibility className="h-4.5 w-4.5 shrink-0" aria-hidden="true" />
+              <span className="sr-only sm:not-sr-only">{t('navAccessibility')}</span>
+            </button>
+
             <button
               type="button"
               onClick={() => openGuide(0)}
@@ -156,14 +176,13 @@ function AppShellInner({ children }: { children: ReactNode }) {
             <Link
               to="/onboarding"
               title="Change mobility profile or language"
-              className="inline-flex min-h-[48px] items-center gap-1.5 rounded-full border border-[var(--ap-border-strong)]/60 bg-[var(--ap-surface)] px-2.5 text-sm font-semibold text-[var(--ap-text)] shadow-2xs transition-colors hover:border-[var(--ap-primary)] sm:gap-2 sm:px-3.5"
+              className="inline-flex min-h-[48px] min-w-[48px] shrink-0 items-center justify-center gap-1 rounded-full border border-[var(--ap-border-strong)]/60 bg-[var(--ap-surface)] px-2 text-xs font-semibold text-[var(--ap-text)] shadow-2xs transition-colors hover:border-[var(--ap-primary)] sm:gap-2 sm:px-3.5 sm:text-sm"
             >
               <span className="sr-only">Active profile: </span>
-              <span className="hidden max-w-[110px] truncate sm:inline sm:max-w-[140px]">
+              <span className="sr-only lg:not-sr-only lg:max-w-[140px] lg:truncate">
                 {presetShort}
               </span>
-              <span className="sr-only sm:hidden">{presetShort}</span>
-              <span className="rounded-full bg-[var(--ap-primary-soft)] px-2 py-0.5 text-[11px] font-bold uppercase text-[var(--ap-primary)]">
+              <span className="rounded-full bg-[var(--ap-primary-soft)] px-1.5 py-0.5 text-[11px] font-bold uppercase text-[var(--ap-primary)] sm:px-2">
                 <span className="sr-only">Language: </span>
                 {language}
               </span>
@@ -233,6 +252,7 @@ function AppShellInner({ children }: { children: ReactNode }) {
           ))}
         </div>
       </nav>
+      <AccessibilityPreferencesModal />
     </div>
   );
 }

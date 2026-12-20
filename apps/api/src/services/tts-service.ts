@@ -4,6 +4,31 @@ import type { LanguageCode } from '@accesspulse/shared';
 import { MODEL_CONFIG, getGenAIClient, hasGeminiApiKey } from '../config/models.js';
 import type { StorageBundle } from '../storage/index.js';
 import { ServiceError } from './errors.js';
+import { localizeAccessibilityText } from './localize.js';
+
+const MAX_MEMORY_TTS_CACHE = 120;
+const memoryTtsCache = new Map<string, Buffer>();
+
+function getMemoryTts(key: string): Buffer | undefined {
+  const hit = memoryTtsCache.get(key);
+  if (hit) {
+    memoryTtsCache.delete(key);
+    memoryTtsCache.set(key, hit);
+  }
+  return hit;
+}
+
+function setMemoryTts(key: string, buf: Buffer): void {
+  if (memoryTtsCache.size >= MAX_MEMORY_TTS_CACHE) {
+    const oldest = memoryTtsCache.keys().next().value;
+    if (oldest !== undefined) memoryTtsCache.delete(oldest);
+  }
+  memoryTtsCache.set(key, buf);
+}
+
+export function clearMemoryTtsCache(): void {
+  memoryTtsCache.clear();
+}
 
 export interface SynthesizeSpeechRequest {
   text: string;
@@ -41,7 +66,7 @@ export function stripTimestampsForSpeech(text: string): string {
 
 export function computeTtsCacheKey(req: SynthesizeSpeechRequest): string {
   const payload = JSON.stringify({
-    formatVersion: 2,
+    formatVersion: 3,
     model: MODEL_CONFIG.tts,
     text: stripTimestampsForSpeech(req.text),
     language: req.language,
@@ -105,14 +130,29 @@ export async function synthesizeSpeech(
   storage: StorageBundle,
   options?: { client?: Pick<GoogleGenAI, 'models'> },
 ): Promise<SynthesizeSpeechResult> {
-  const trimmedText = stripTimestampsForSpeech(req.text);
+  const rawTrimmed = stripTimestampsForSpeech(req.text);
+  const trimmedText =
+    req.language === 'hi' || req.language === 'mr'
+      ? await localizeAccessibilityText(rawTrimmed, req.language, { client: options?.client })
+      : rawTrimmed;
   const speechRate = req.speechRate ?? 1.0;
   const cacheKey = computeTtsCacheKey({ ...req, text: trimmedText, speechRate });
   const cachePath = `tts-cache/${cacheKey}.wav`;
 
+  const memHit = getMemoryTts(cacheKey);
+  if (memHit && memHit.length > 0) {
+    return {
+      audioBuffer: memHit,
+      cacheKey,
+      cachePath,
+      cached: true,
+    };
+  }
+
   if (storage.media.readBuffer) {
     const existing = await storage.media.readBuffer(cachePath);
     if (existing && existing.length > 0) {
+      setMemoryTts(cacheKey, existing);
       return {
         audioBuffer: existing,
         cacheKey,
@@ -175,6 +215,7 @@ export async function synthesizeSpeech(
 
   const rawBuffer = Buffer.from(base64Data, 'base64');
   const wavBuffer = ensureWavBuffer(rawBuffer, mimeType);
+  setMemoryTts(cacheKey, wavBuffer);
   await storage.media.saveBuffer(cachePath, wavBuffer, 'audio/wav');
 
   return {

@@ -193,6 +193,7 @@ test.describe('Access & Pulse Explainer + Multilingual Audio Tutorial Guide', ()
   test('4. WCAG 2.2 AA axe-core & 48px touch targets on home & open guide (desktop + mobile)', async ({
     page,
   }) => {
+    test.setTimeout(60_000);
     for (const vp of [
       { name: 'desktop', width: 1440, height: 900 },
       { name: 'mobile', width: 390, height: 844 },

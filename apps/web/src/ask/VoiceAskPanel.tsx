@@ -1,4 +1,4 @@
-import { useRef, useState, type ChangeEvent, type FormEvent } from 'react';
+import { useEffect, useRef, useState, type ChangeEvent, type FormEvent } from 'react';
 import { Link } from 'react-router-dom';
 import {
   Mic,
@@ -10,6 +10,9 @@ import {
   Loader2,
   ArrowUp,
   Volume2,
+  Pause,
+  Play,
+  History,
   AlertCircle,
   MapPin,
   PlayCircle,
@@ -18,9 +21,10 @@ import {
 } from 'lucide-react';
 import { useI18n } from '../lib/i18n';
 import { useProfile } from '../lib/profile-context';
+import { useAccessibility } from '../lib/accessibility-context';
 import { useAnnouncer } from '../lib/live-region';
 import { CaptionedBanner } from '../components/CaptionedBanner';
-import { useVoiceSession } from '../live';
+import { useVoiceSession, speakWithFallback } from '../live';
 import { ASK_STRINGS } from './strings';
 
 type SnapshotMimeType = 'image/jpeg' | 'image/png' | 'image/webp';
@@ -133,11 +137,16 @@ export function VoiceAskPanel({
 }: VoiceAskPanelProps) {
   const { language } = useI18n();
   const { profile } = useProfile();
+  const { prefs, speechRate, setSpeechRate } = useAccessibility();
   const { announce } = useAnnouncer();
   const copy = ASK_STRINGS[language];
 
   const [typedQuery, setTypedQuery] = useState('');
   const [cameraBusy, setCameraBusy] = useState(false);
+  const [showCaptionOverride, setShowCaptionOverride] = useState(false);
+  const [transcriptOpen, setTranscriptOpen] = useState(false);
+  const [transcriptLog, setTranscriptLog] = useState<Array<{ id: string; question: string; answer: string }>>([]);
+  const lastLoggedAnswerRef = useRef('');
   const cameraInputRef = useRef<HTMLInputElement | null>(null);
 
   const session = useVoiceSession({
@@ -145,6 +154,18 @@ export function VoiceAskPanel({
     profile,
     ...(placeId ? { placeId } : {}),
   });
+
+  useEffect(() => {
+    const answer = session.lastAnswer.trim();
+    if (!answer || answer === lastLoggedAnswerRef.current) return;
+    lastLoggedAnswerRef.current = answer;
+    const question = session.transcript.trim() || 'Voice / camera query';
+    setTranscriptLog((prev) => [{ id: `${Date.now()}`, question, answer }, ...prev].slice(0, 12));
+  }, [session.lastAnswer, session.transcript]);
+
+  useEffect(() => {
+    setShowCaptionOverride(false);
+  }, [session.caption]);
 
   const handleMicPress = async () => {
     await session.toggleTalk();
@@ -329,7 +350,7 @@ export function VoiceAskPanel({
         </div>
 
         {/* Luminous Voice Orb */}
-        <div className="relative my-2 flex items-center justify-center">
+        <div data-testid="tour-voice-orb" className="relative my-2 flex items-center justify-center">
           <div
             aria-hidden="true"
             className={`pointer-events-none absolute rounded-full ${haloSizeClass} ${haloStateClass}`}
@@ -374,15 +395,40 @@ export function VoiceAskPanel({
           <p className="text-sm font-bold text-[var(--ap-text)] sm:text-base" aria-hidden="true">
             {micLabel}
           </p>
-          <p className="text-xs text-[var(--ap-text-muted)]">
+          <p className="ap-secondary-detail text-xs text-[var(--ap-text-muted)]">
             {session.mode === 'fallback' ? copy.fallbackHint : copy.bargeInHint}
           </p>
         </div>
 
-        {showActionRow && (
-          <div className="mt-3 flex flex-wrap items-center justify-center gap-2">
+        {/* Dedicated Voice-First Quick Controls (speed + Pause/Resume + Replay + Stop + Transcript) */}
+        {(prefs.voiceFirstMode || showActionRow) && (
+          <div
+            data-testid={prefs.voiceFirstMode ? 'voice-first-bar' : undefined}
+            className="mt-3 flex flex-wrap items-center justify-center gap-2"
+          >
             <button
               type="button"
+              data-testid="voice-pause-btn"
+              onClick={session.togglePauseSpeech}
+              disabled={session.state !== 'speaking'}
+              className="inline-flex min-h-[48px] items-center gap-1.5 rounded-full border border-[var(--ap-border-strong)] bg-[var(--ap-surface)] px-4 text-sm font-semibold text-[var(--ap-text)] shadow-[var(--ap-shadow-xs)] transition-colors hover:bg-[var(--ap-surface-muted)] disabled:opacity-45"
+            >
+              {session.paused ? (
+                <>
+                  <Play className="h-3.5 w-3.5" aria-hidden="true" />
+                  <span>Resume</span>
+                </>
+              ) : (
+                <>
+                  <Pause className="h-3.5 w-3.5" aria-hidden="true" />
+                  <span>Pause</span>
+                </>
+              )}
+            </button>
+
+            <button
+              type="button"
+              data-testid="voice-stop-btn"
               onClick={session.stopSpeech}
               disabled={!isBusy}
               className="inline-flex min-h-[48px] items-center gap-1.5 rounded-full border border-[var(--ap-border-strong)] bg-[var(--ap-surface)] px-4 text-sm font-semibold text-[var(--ap-text)] shadow-[var(--ap-shadow-xs)] transition-colors hover:bg-[var(--ap-surface-muted)] disabled:opacity-45"
@@ -393,6 +439,7 @@ export function VoiceAskPanel({
 
             <button
               type="button"
+              data-testid="voice-replay-btn"
               onClick={() => void session.repeatLast()}
               disabled={!session.lastAnswer}
               className="inline-flex min-h-[48px] items-center gap-1.5 rounded-full border border-[var(--ap-border-strong)] bg-[var(--ap-surface)] px-4 text-sm font-semibold text-[var(--ap-text)] shadow-[var(--ap-shadow-xs)] transition-colors hover:bg-[var(--ap-surface-muted)] disabled:opacity-45"
@@ -400,12 +447,56 @@ export function VoiceAskPanel({
               <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
               <span>{copy.repeatBtn}</span>
             </button>
+
+            {prefs.voiceFirstMode && (
+              <div
+                role="group"
+                aria-label="Voice playback speed"
+                className="inline-flex items-center gap-1 rounded-full border border-[var(--ap-border-strong)] bg-[var(--ap-surface)] p-1"
+              >
+                {([0.85, 1.0, 1.25] as const).map((rate) => {
+                  const active = Math.abs(speechRate - rate) < 0.05;
+                  return (
+                    <button
+                      key={rate}
+                      type="button"
+                      aria-pressed={active}
+                      onClick={() => {
+                        setSpeechRate(rate);
+                        announce(`Speech speed set to ${rate}x`);
+                      }}
+                      className={`min-h-[48px] rounded-full px-3 text-xs font-bold transition-colors ${
+                        active
+                          ? 'bg-[var(--ap-primary)] text-[var(--ap-primary-fg)]'
+                          : 'text-[var(--ap-text)] hover:bg-[var(--ap-surface-muted)]'
+                      }`}
+                    >
+                      {rate}×
+                    </button>
+                  );
+                })}
+              </div>
+            )}
+
+            {(transcriptLog.length > 0 || prefs.showTranscriptHistory) && (
+              <button
+                type="button"
+                data-testid="voice-transcript-toggle"
+                aria-expanded={prefs.showTranscriptHistory || transcriptOpen}
+                onClick={() => setTranscriptOpen((v) => !v)}
+                className="inline-flex min-h-[48px] items-center gap-1.5 rounded-full border border-[var(--ap-border-strong)] bg-[var(--ap-surface)] px-4 text-sm font-semibold text-[var(--ap-text)] hover:border-[var(--ap-primary)]"
+              >
+                <History className="h-4 w-4 text-[var(--ap-primary)]" aria-hidden="true" />
+                <span>Transcript ({transcriptLog.length})</span>
+              </button>
+            )}
           </div>
         )}
       </div>
 
       {/* Sculpted Conversational Omnibar */}
       <form
+        data-testid="tour-ask-omnibar"
         onSubmit={(e) => void handleTextSubmit(e)}
         className="ap-omnibar flex items-center gap-2 rounded-full p-1.5 pl-4 sm:pl-5"
       >
@@ -481,11 +572,19 @@ export function VoiceAskPanel({
                 <div className="h-3 w-2/3 rounded-full bg-[var(--ap-surface-muted)] motion-safe:animate-pulse" />
               </div>
             </div>
-          ) : (
+          ) : prefs.captionsEnabled || showCaptionOverride || session.state === 'error' ? (
             <CaptionedBanner
               text={session.caption || (session.state === 'error' ? session.error ?? '' : '')}
             />
-          )}
+          ) : session.caption ? (
+            <button
+              type="button"
+              onClick={() => setShowCaptionOverride(true)}
+              className="inline-flex min-h-[48px] items-center gap-2 rounded-full border border-[var(--ap-border-strong)] bg-[var(--ap-surface)] px-4 text-sm font-semibold text-[var(--ap-text)]"
+            >
+              <span>Show caption</span>
+            </button>
+          ) : null}
 
           {(session.citations.placeId || session.citations.entranceId) && (
             <div className="flex flex-wrap gap-2 pt-0.5">
@@ -518,8 +617,51 @@ export function VoiceAskPanel({
         </div>
       )}
 
+      {/* Conversation Transcript History */}
+      {(prefs.showTranscriptHistory || transcriptOpen) && (
+        <section
+          aria-label="Conversation transcript"
+          data-testid="voice-transcript-panel"
+          className="ap-card space-y-2.5 p-4 text-left"
+        >
+          <p className="inline-flex items-center gap-1.5 text-xs font-extrabold uppercase tracking-wider text-[var(--ap-primary)]">
+            <History className="h-3.5 w-3.5" aria-hidden="true" />
+            <span>Conversation transcript</span>
+          </p>
+          {transcriptLog.length === 0 ? (
+            <p className="text-sm text-[var(--ap-text-muted)]">
+              Asked questions and spoken answers will appear here with per-item Replay controls.
+            </p>
+          ) : (
+            <ol className="space-y-2.5">
+              {transcriptLog.map((item) => (
+                <li
+                  key={item.id}
+                  className="flex flex-col gap-2 rounded-2xl border border-[var(--ap-border)] bg-[var(--ap-surface-muted)]/40 p-3 sm:flex-row sm:items-start sm:justify-between"
+                >
+                  <div className="min-w-0 space-y-1">
+                    <p className="text-xs font-bold text-[var(--ap-text-muted)]">{item.question}</p>
+                    <p className="text-sm font-medium text-[var(--ap-text)]">{item.answer}</p>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() =>
+                      void speakWithFallback({ text: item.answer, language, speechRate })
+                    }
+                    className="inline-flex min-h-[48px] shrink-0 items-center gap-1.5 rounded-full border border-[var(--ap-border-strong)] bg-[var(--ap-surface)] px-3.5 text-xs font-bold text-[var(--ap-text)] hover:border-[var(--ap-primary)]"
+                  >
+                    <Volume2 className="h-3.5 w-3.5 text-[var(--ap-primary)]" aria-hidden="true" />
+                    <span>Replay</span>
+                  </button>
+                </li>
+              ))}
+            </ol>
+          )}
+        </section>
+      )}
+
       {/* Suggested Conversational Prompts */}
-      <div className="space-y-2.5 text-left sm:text-center">
+      <div className="ap-secondary-detail space-y-2.5 text-left sm:text-center">
         <p className="inline-flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-[var(--ap-text-muted)]">
           <Sparkles className="h-3.5 w-3.5 text-[var(--ap-primary)]" aria-hidden="true" />
           <span>{copy.sampleChipsHeading}</span>

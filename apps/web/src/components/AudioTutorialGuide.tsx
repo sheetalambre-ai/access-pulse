@@ -8,6 +8,7 @@ import {
   Camera,
   CarFront,
   CheckCircle2,
+  Compass,
   Headphones,
   MapPin,
   Mic,
@@ -24,6 +25,8 @@ import type { LanguageCode } from '@accesspulse/shared';
 import { useI18n } from '../lib/i18n';
 import { useProfile } from '../lib/profile-context';
 import { useAnnouncer } from '../lib/live-region';
+import { useAccessibility } from '../lib/accessibility-context';
+import { useTutorial } from '../lib/tutorial-context';
 import { speakWithFallback, stopSpeaking } from '../live';
 
 export interface AudioTutorialGuideProps {
@@ -518,6 +521,8 @@ export function AudioTutorialGuide({
   const { language } = useI18n();
   const { profile } = useProfile();
   const { announce } = useAnnouncer();
+  const { speechRate } = useAccessibility();
+  const { startTour } = useTutorial();
   const navigate = useNavigate();
 
   const titleId = useId();
@@ -594,7 +599,7 @@ export function AudioTutorialGuide({
         const result = await speakWithFallback({
           text: targetStep.spokenScript,
           language: lang,
-          speechRate: profile.speechRate ?? 1.0,
+          speechRate: speechRate ?? profile.speechRate ?? 1.0,
           onCaption: (text) => {
             if (tourSessionRef.current === sessionId) setCaption(text);
           },
@@ -617,7 +622,7 @@ export function AudioTutorialGuide({
         return false;
       }
     },
-    [announce, profile.speechRate],
+    [announce, profile.speechRate, speechRate],
   );
 
   const handlePlayStep = useCallback(() => {
@@ -918,6 +923,24 @@ export function AudioTutorialGuide({
                     <span>{copy.playAllLabel}</span>
                   </>
                 )}
+              </button>
+
+              <button
+                type="button"
+                onClick={() => {
+                  stopAudio();
+                  startTour();
+                }}
+                className="inline-flex min-h-[48px] flex-1 items-center justify-center gap-2 rounded-full border border-[var(--ap-primary-border)] bg-[var(--ap-primary-soft)] px-4 text-sm font-bold text-[var(--ap-primary)] transition-colors hover:bg-[var(--ap-primary)] hover:text-[var(--ap-primary-fg)] sm:flex-none"
+              >
+                <Compass className="h-4 w-4" aria-hidden="true" />
+                <span>
+                  {guideLang === 'hi'
+                    ? 'इंटरैक्टिव टूर'
+                    : guideLang === 'mr'
+                      ? 'इंटरअ‍ॅक्टिव्ह टूर'
+                      : 'Interactive Tour'}
+                </span>
               </button>
             </div>
 

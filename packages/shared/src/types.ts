@@ -78,6 +78,8 @@ export interface Place {
   location: GeoPoint;
   googleAccessibilityOptions: GoogleAccessibilityOptions;
   category?: string;
+  hasVerifiedAudit?: boolean;
+  verifiedEntranceCount?: number;
   updatedAt: string;
 }
 
@@ -218,6 +220,42 @@ export interface MobilityThresholds {
   maxWalkMeters: number;
 }
 
+export const TEXT_SCALE_LEVELS = ['default', 'large', 'xlarge', 'xxlarge'] as const;
+export type TextScaleLevel = (typeof TEXT_SCALE_LEVELS)[number];
+
+export const REDUCED_MOTION_PREFS = ['system', 'reduce', 'allow'] as const;
+export type ReducedMotionPref = (typeof REDUCED_MOTION_PREFS)[number];
+
+export interface AccessibilityPreferences {
+  lowVisionMode: boolean;
+  textScale: TextScaleLevel;
+  highContrast: boolean;
+  strongFocus: boolean;
+  largerControls: boolean;
+  voiceFirstMode: boolean;
+  screenReaderSupport: boolean;
+  reducedMotion: ReducedMotionPref;
+  simplifiedInterface: boolean;
+  captionsEnabled: boolean;
+  showTranscriptHistory: boolean;
+  visualAudioAlerts: boolean;
+}
+
+export const DEFAULT_ACCESSIBILITY_PREFERENCES: AccessibilityPreferences = {
+  lowVisionMode: false,
+  textScale: 'default',
+  highContrast: false,
+  strongFocus: false,
+  largerControls: false,
+  voiceFirstMode: false,
+  screenReaderSupport: false,
+  reducedMotion: 'system',
+  simplifiedInterface: false,
+  captionsEnabled: true,
+  showTranscriptHistory: false,
+  visualAudioAlerts: false,
+};
+
 export interface MobilityProfile {
   uid?: string;
   preset: ProfilePresetId;
@@ -225,6 +263,7 @@ export interface MobilityProfile {
   language: LanguageCode;
   speechRate: number;
   handsFree: boolean;
+  accessibility?: AccessibilityPreferences;
   updatedAt?: string;
 }
 
@@ -263,6 +302,86 @@ export interface EntranceSummaryCard {
   livePulse?: LivePulseSummary;
 }
 
+export const INFORMATION_SOURCE_TYPES = [
+  'verified_audit',
+  'community_pulse',
+  'google_places',
+  'public_web',
+] as const;
+export type InformationSourceType = (typeof INFORMATION_SOURCE_TYPES)[number];
+
+export const VERIFICATION_STATUSES = [
+  'verified',
+  'community_reported',
+  'external_unverified',
+  'unknown',
+] as const;
+export type VerificationStatus = (typeof VERIFICATION_STATUSES)[number];
+
+export const FRESHNESS_LABELS = [
+  'recently_reported',
+  'older_information',
+  'no_recent_updates',
+  'retrieved_now',
+  'unavailable',
+] as const;
+export type FreshnessLabel = (typeof FRESHNESS_LABELS)[number];
+
+export interface GooglePlaceEntrance {
+  location: GeoPoint;
+  buildingId?: string;
+}
+
+export interface GooglePlaceNavigationPoint {
+  location: GeoPoint;
+  restrictedTravelModes?: string[];
+}
+
+export interface GooglePlaceSupplement {
+  businessStatus?: string;
+  openNow?: boolean;
+  weekdayDescriptions?: string[];
+  entrances?: GooglePlaceEntrance[];
+  navigationPoints?: GooglePlaceNavigationPoint[];
+  googleMapsUri?: string;
+  retrievedAt: string;
+}
+
+export interface ProvenanceInformationItem {
+  id: string;
+  sourceType: InformationSourceType;
+  sourceName: string;
+  summary: string;
+  details?: string[];
+  observedAt?: string;
+  reviewedAt?: string;
+  reportedAt?: string;
+  retrievedAt: string;
+  publishedAt?: string;
+  expiresAt?: string;
+  confidence: ConfidenceLevel;
+  verificationStatus: VerificationStatus;
+  freshnessLabel: FreshnessLabel;
+  sourceUrl?: string;
+  conflictsWithVerified?: boolean;
+}
+
+export interface LatestAvailableInformation {
+  hasVerifiedAudit: boolean;
+  hasRecentPulse: boolean;
+  primarySourceType: InformationSourceType | 'unknown';
+  headline: string;
+  safetyNotice: string;
+  freshnessSummary: string;
+  conflictNotice?: string;
+  recommendedDropOffPoint?: GeoPoint;
+  dropOffSourceType?: InformationSourceType;
+  businessStatus?: string;
+  openNow?: boolean;
+  items: ProvenanceInformationItem[];
+  retrievedAt: string;
+}
+
 export interface PlaceSummaryResponse {
   place: Place;
   profile: MobilityProfile;
@@ -270,6 +389,7 @@ export interface PlaceSummaryResponse {
   bestEntranceId: string | null;
   entrances: EntranceSummaryCard[];
   googleMapsBaseline: GoogleAccessibilityOptions;
+  latestInfo?: LatestAvailableInformation;
 }
 
 export interface EnrichedFinding extends Finding {
@@ -291,6 +411,7 @@ export interface EntranceDetailResponse {
   unclear: string[];
   verdict: VerdictResult;
   livePulse?: LivePulseSummary;
+  latestInfo?: LatestAvailableInformation;
 }
 
 export interface GuidelineReference {

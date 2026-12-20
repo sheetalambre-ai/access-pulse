@@ -1,4 +1,10 @@
-import type { GoogleAccessibilityOptions, Place } from '@accesspulse/shared';
+import type {
+  GoogleAccessibilityOptions,
+  GooglePlaceEntrance,
+  GooglePlaceNavigationPoint,
+  GooglePlaceSupplement,
+  Place,
+} from '@accesspulse/shared';
 import { env } from '../config/env.js';
 import { hasMapsApiKey } from '../config/models.js';
 import type { DataRepository } from '../storage/types.js';
@@ -18,6 +24,18 @@ interface GooglePlaceItem {
   location?: { latitude?: number; longitude?: number };
   primaryTypeDisplayName?: { text?: string };
   accessibilityOptions?: GoogleAccessibilityOptions;
+  businessStatus?: string;
+  currentOpeningHours?: { openNow?: boolean };
+  regularOpeningHours?: { weekdayDescriptions?: string[] };
+  googleMapsUri?: string;
+  entrances?: Array<{
+    location?: { latitude?: number; longitude?: number };
+    buildingId?: string;
+  }>;
+  navigationPoints?: Array<{
+    location?: { latitude?: number; longitude?: number };
+    restrictedTravelModes?: string[];
+  }>;
 }
 
 interface GooglePlacesSearchResponse {
@@ -35,14 +53,132 @@ const PLACES_FIELD_MASK = [
   'places.accessibilityOptions',
 ].join(',');
 
-const PLACES_DETAIL_FIELD_MASK = [
+const PLACES_DETAIL_CORE_FIELD_MASK = [
   'id',
   'displayName',
   'formattedAddress',
   'location',
   'primaryTypeDisplayName',
   'accessibilityOptions',
+  'businessStatus',
+  'currentOpeningHours.openNow',
+  'regularOpeningHours.weekdayDescriptions',
+  'googleMapsUri',
 ].join(',');
+
+const PLACES_DETAIL_FULL_FIELD_MASK = [
+  PLACES_DETAIL_CORE_FIELD_MASK,
+  'entrances',
+  'navigationPoints',
+].join(',');
+
+const SUPPLEMENT_CACHE_TTL_MS = 5 * 60 * 1000;
+const supplementCache = new Map<
+  string,
+  { value: { place?: Place; supplement: GooglePlaceSupplement }; expiresAt: number }
+>();
+
+export function clearPlaceSupplementCache(): void {
+  supplementCache.clear();
+}
+
+function mapSupplement(item: GooglePlaceItem, retrievedAt: string): GooglePlaceSupplement {
+  const entrances: GooglePlaceEntrance[] = (item.entrances ?? [])
+    .filter(
+      (e): e is { location: { latitude: number; longitude: number }; buildingId?: string } =>
+        typeof e.location?.latitude === 'number' && typeof e.location?.longitude === 'number',
+    )
+    .map((e) => ({
+      location: { lat: e.location.latitude, lng: e.location.longitude },
+      ...(e.buildingId ? { buildingId: e.buildingId } : {}),
+    }));
+
+  const navigationPoints: GooglePlaceNavigationPoint[] = (item.navigationPoints ?? [])
+    .filter(
+      (n): n is { location: { latitude: number; longitude: number }; restrictedTravelModes?: string[] } =>
+        typeof n.location?.latitude === 'number' && typeof n.location?.longitude === 'number',
+    )
+    .map((n) => ({
+      location: { lat: n.location.latitude, lng: n.location.longitude },
+      ...(n.restrictedTravelModes?.length ? { restrictedTravelModes: n.restrictedTravelModes } : {}),
+    }));
+
+  return {
+    ...(item.businessStatus ? { businessStatus: item.businessStatus } : {}),
+    ...(typeof item.currentOpeningHours?.openNow === 'boolean'
+      ? { openNow: item.currentOpeningHours.openNow }
+      : {}),
+    ...(item.regularOpeningHours?.weekdayDescriptions?.length
+      ? { weekdayDescriptions: item.regularOpeningHours.weekdayDescriptions.slice(0, 7) }
+      : {}),
+    ...(entrances.length > 0 ? { entrances } : {}),
+    ...(navigationPoints.length > 0 ? { navigationPoints } : {}),
+    ...(item.googleMapsUri ? { googleMapsUri: item.googleMapsUri } : {}),
+    retrievedAt,
+  };
+}
+
+/**
+ * Fetches ephemeral supplementary Google Places API (New) metadata
+ * (businessStatus, opening hours, entrances, navigationPoints, googleMapsUri).
+ * Cached strictly in memory (5-min TTL) — never persisted to Firestore/local DB.
+ * Retries once with core field mask if preview fields return HTTP 400.
+ */
+export async function fetchGooglePlaceSupplement(
+  placeId: string,
+  options?: { fetchImpl?: typeof fetch; logger?: { warn: (msg: string) => void }; now?: Date },
+): Promise<{ place?: Place; supplement: GooglePlaceSupplement } | null> {
+  const trimmed = placeId.trim();
+  if (!trimmed || trimmed.startsWith('place_') || trimmed.startsWith('custom_')) return null;
+  if (!options?.fetchImpl && (!hasMapsApiKey() || process.env.DISABLE_LIVE_PLACES === 'true')) {
+    return null;
+  }
+
+  const nowMs = (options?.now ?? new Date()).getTime();
+  if (!options?.fetchImpl) {
+    const cached = supplementCache.get(trimmed);
+    if (cached && cached.expiresAt > nowMs) {
+      return cached.value;
+    }
+  }
+
+  const fetchFn = options?.fetchImpl ?? globalThis.fetch;
+  const doFetch = async (fieldMask: string) =>
+    fetchFn(`${PLACES_DETAILS_BASE_URL}/${encodeURIComponent(trimmed)}`, {
+      method: 'GET',
+      headers: {
+        'X-Goog-Api-Key': env.GOOGLE_MAPS_API_KEY,
+        'X-Goog-FieldMask': fieldMask,
+      },
+    });
+
+  try {
+    let res = await doFetch(PLACES_DETAIL_FULL_FIELD_MASK);
+    if (res.status === 400) {
+      // Retry without preview fields (entrances / navigationPoints) if unsupported on key/project
+      res = await doFetch(PLACES_DETAIL_CORE_FIELD_MASK);
+    }
+    if (!res.ok) {
+      options?.logger?.warn(
+        `Google Places supplement returned HTTP ${res.status} for ${trimmed}.`,
+      );
+      return null;
+    }
+    const item = (await res.json()) as GooglePlaceItem;
+    const retrievedAt = (options?.now ?? new Date()).toISOString();
+    const mappedPlace = mapGooglePlace(item) ?? undefined;
+    const supplement = mapSupplement(item, retrievedAt);
+    const result = { ...(mappedPlace ? { place: mappedPlace } : {}), supplement };
+    if (!options?.fetchImpl) {
+      supplementCache.set(trimmed, { value: result, expiresAt: nowMs + SUPPLEMENT_CACHE_TTL_MS });
+    }
+    return result;
+  } catch (err) {
+    const msg = err instanceof Error ? err.message : String(err);
+    options?.logger?.warn(`Google Places supplement lookup failed (${msg}).`);
+    return null;
+  }
+}
 
 export function normalizePlaceNameKey(value: string): string {
   return value
@@ -99,16 +235,35 @@ function mapGooglePlace(item: GooglePlaceItem): Place | null {
   };
 }
 
-async function hasConfirmedAuditForPlace(repo: DataRepository, placeId: string): Promise<boolean> {
+const AUDIT_CACHE_TTL_MS = 30_000;
+const verifiedAuditCountCache = new Map<string, { count: number; expiresAt: number }>();
+
+export function invalidatePlaceAuditCache(placeId?: string): void {
+  if (placeId) {
+    verifiedAuditCountCache.delete(placeId);
+  } else {
+    verifiedAuditCountCache.clear();
+  }
+}
+
+async function getVerifiedEntranceCount(repo: DataRepository, placeId: string): Promise<number> {
+  const now = Date.now();
+  const cached = verifiedAuditCountCache.get(placeId);
+  if (cached && cached.expiresAt > now) {
+    return cached.count;
+  }
+
   const entrances = await repo.listEntrancesByPlace(placeId);
+  let count = 0;
   for (const entrance of entrances) {
     if (!entrance.latestAuditId) continue;
     const audit = await repo.getAudit(entrance.latestAuditId);
     if (audit && audit.status === 'confirmed') {
-      return true;
+      count += 1;
     }
   }
-  return false;
+  verifiedAuditCountCache.set(placeId, { count, expiresAt: now + AUDIT_CACHE_TTL_MS });
+  return count;
 }
 
 /**
@@ -133,7 +288,7 @@ export async function fetchGooglePlaceById(
       method: 'GET',
       headers: {
         'X-Goog-Api-Key': env.GOOGLE_MAPS_API_KEY,
-        'X-Goog-FieldMask': PLACES_DETAIL_FIELD_MASK,
+        'X-Goog-FieldMask': PLACES_DETAIL_CORE_FIELD_MASK,
       },
     });
     if (!res.ok) {
@@ -168,17 +323,23 @@ export async function searchPlacesWithBaseline(
   const allLocalPlaces = await repo.searchPlaces();
   const localPlaces = query ? await repo.searchPlaces(query) : allLocalPlaces;
 
-  const auditedFlags = await Promise.all(
-    localPlaces.map((p) => hasConfirmedAuditForPlace(repo, p.placeId)),
+  const verifiedCounts = await Promise.all(
+    localPlaces.map((p) => getVerifiedEntranceCount(repo, p.placeId)),
   );
 
   const auditedLocal: Place[] = [];
   const otherLocal: Place[] = [];
   localPlaces.forEach((place, idx) => {
-    if (auditedFlags[idx]) {
-      auditedLocal.push(place);
+    const count = verifiedCounts[idx] ?? 0;
+    const enriched: Place = {
+      ...place,
+      hasVerifiedAudit: count > 0,
+      verifiedEntranceCount: count,
+    };
+    if (count > 0) {
+      auditedLocal.push(enriched);
     } else {
-      otherLocal.push(place);
+      otherLocal.push(enriched);
     }
   });
 
@@ -255,7 +416,12 @@ export async function searchPlacesWithBaseline(
       // Do NOT pollute the primary local places store with transient search hits;
       // remote places are persisted only when explicitly opened via fetchGooglePlaceById().
       const existing = await repo.getPlace(remote.placeId);
-      merged.push(existing ?? remote);
+      const base = existing ?? remote;
+      merged.push({
+        ...base,
+        hasVerifiedAudit: false,
+        verifiedEntranceCount: 0,
+      });
     }
 
     return merged;

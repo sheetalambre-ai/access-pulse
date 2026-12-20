@@ -13,3 +13,5 @@ export * from './ask-fallback.js';
 export * from './pulse-service.js';
 export * from './remediation-service.js';
 export * from './rate-limit.js';
+export * from './localize.js';
+export * from './latest-info-service.js';

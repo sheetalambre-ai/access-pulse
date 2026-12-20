@@ -3,10 +3,15 @@ import {
   BARRIER_TYPES,
   CONFIDENCE_LEVELS,
   CONTRIBUTOR_VERDICTS,
+  FRESHNESS_LABELS,
+  INFORMATION_SOURCE_TYPES,
   POSITIVE_TYPES,
   PROFILE_PRESET_IDS,
   PULSE_STATUSES,
+  REDUCED_MOTION_PREFS,
   REMEDIATION_STATUSES,
+  TEXT_SCALE_LEVELS,
+  VERIFICATION_STATUSES,
 } from './types.js';
 
 export const MmSsSchema = z
@@ -77,6 +82,24 @@ export const MobilityThresholdsSchema = z.object({
   maxWalkMeters: z.number().min(10).max(2000),
 });
 
+export const TextScaleLevelSchema = z.enum(TEXT_SCALE_LEVELS);
+export const ReducedMotionPrefSchema = z.enum(REDUCED_MOTION_PREFS);
+
+export const AccessibilityPreferencesSchema = z.object({
+  lowVisionMode: z.boolean().default(false),
+  textScale: TextScaleLevelSchema.default('default'),
+  highContrast: z.boolean().default(false),
+  strongFocus: z.boolean().default(false),
+  largerControls: z.boolean().default(false),
+  voiceFirstMode: z.boolean().default(false),
+  screenReaderSupport: z.boolean().default(false),
+  reducedMotion: ReducedMotionPrefSchema.default('system'),
+  simplifiedInterface: z.boolean().default(false),
+  captionsEnabled: z.boolean().default(true),
+  showTranscriptHistory: z.boolean().default(false),
+  visualAudioAlerts: z.boolean().default(false),
+});
+
 export const MobilityProfileSchema = z.object({
   uid: z.string().min(1).optional(),
   preset: z.enum(PROFILE_PRESET_IDS),
@@ -84,6 +107,7 @@ export const MobilityProfileSchema = z.object({
   language: LanguageCodeSchema.default('en'),
   speechRate: z.number().min(0.75).max(1.5).default(1.0),
   handsFree: z.boolean().default(false),
+  accessibility: AccessibilityPreferencesSchema.optional(),
   updatedAt: z.string().optional(),
 });
 
@@ -156,4 +180,43 @@ export const EntranceUpdateRequestSchema = z.object({
   dropOffLandmark: z.string().trim().max(200).optional(),
   driverNote: DriverNoteMapSchema.optional(),
   entranceVerified: z.boolean().optional(),
+});
+
+export const InformationSourceTypeSchema = z.enum(INFORMATION_SOURCE_TYPES);
+export const VerificationStatusSchema = z.enum(VERIFICATION_STATUSES);
+export const FreshnessLabelSchema = z.enum(FRESHNESS_LABELS);
+
+export const ProvenanceInformationItemSchema = z.object({
+  id: z.string().min(1),
+  sourceType: InformationSourceTypeSchema,
+  sourceName: z.string().min(1),
+  summary: z.string().min(1),
+  details: z.array(z.string()).optional(),
+  observedAt: z.string().optional(),
+  reviewedAt: z.string().optional(),
+  reportedAt: z.string().optional(),
+  retrievedAt: z.string().min(1),
+  publishedAt: z.string().optional(),
+  expiresAt: z.string().optional(),
+  confidence: z.enum(CONFIDENCE_LEVELS),
+  verificationStatus: VerificationStatusSchema,
+  freshnessLabel: FreshnessLabelSchema,
+  sourceUrl: z.string().optional(),
+  conflictsWithVerified: z.boolean().optional(),
+});
+
+export const LatestAvailableInformationSchema = z.object({
+  hasVerifiedAudit: z.boolean(),
+  hasRecentPulse: z.boolean(),
+  primarySourceType: z.union([InformationSourceTypeSchema, z.literal('unknown')]),
+  headline: z.string().min(1),
+  safetyNotice: z.string().min(1),
+  freshnessSummary: z.string().min(1),
+  conflictNotice: z.string().optional(),
+  recommendedDropOffPoint: GeoPointSchema.optional(),
+  dropOffSourceType: InformationSourceTypeSchema.optional(),
+  businessStatus: z.string().optional(),
+  openNow: z.boolean().optional(),
+  items: z.array(ProvenanceInformationItemSchema),
+  retrievedAt: z.string().min(1),
 });

@@ -260,7 +260,7 @@ export function AccessPulsePanel({
         </div>
 
         {/* Honest provenance notice */}
-        <p className="text-xs leading-relaxed text-[var(--ap-text-muted)]">
+        <p className="ap-secondary-detail text-xs leading-relaxed text-[var(--ap-text-muted)]">
           Live reports expire after 6 hours and never overwrite verified video audits.
         </p>
 

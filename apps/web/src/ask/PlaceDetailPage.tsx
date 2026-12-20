@@ -21,6 +21,7 @@ import { getPlaceSummary } from '../lib/api';
 import { useProfile } from '../lib/profile-context';
 import { useI18n } from '../lib/i18n';
 import { useAnnouncer } from '../lib/live-region';
+import { useAccessibility } from '../lib/accessibility-context';
 import { triggerVerdictHaptic } from '../lib/haptics';
 import { VerdictBanner } from '../components/VerdictBanner';
 import { BigButton } from '../components/BigButton';
@@ -31,6 +32,8 @@ import { ProfileQuickBar } from '../components/ProfileQuickBar';
 import { EntranceWayfindingMap } from '../components/EntranceWayfindingMap';
 import { DriverHandoffCard } from '../components/DriverHandoffCard';
 import { AccessPulsePanel, PULSE_STATUS_META } from '../components/AccessPulsePanel';
+import { LatestAvailableInfoCard } from '../components/LatestAvailableInfoCard';
+import { EditorialMetricBar, SculptedMetricRing } from '../components/PulseVisuals';
 import { readVoicePrefs, speakWithFallback, stopSpeaking } from '../live';
 import { VoiceAskPanel } from './VoiceAskPanel';
 import { ASK_STRINGS } from './strings';
@@ -65,6 +68,7 @@ export function PlaceDetailPage() {
   const isDesktop = useIsDesktop();
   const { profile, switchPreset } = useProfile();
   const { language, t } = useI18n();
+  const { speechRate: prefSpeechRate } = useAccessibility();
   const { announce } = useAnnouncer();
   const copy = ASK_STRINGS[language];
 
@@ -203,7 +207,7 @@ export function PlaceDetailPage() {
       data.overallVerdict.oneLineReason,
       mapsLine,
     );
-    const { speechRate } = readVoicePrefs();
+    const speechRate = Number.isFinite(prefSpeechRate) ? prefSpeechRate : readVoicePrefs().speechRate;
     setIsLoadingAudio(true);
     try {
       await speakWithFallback({
@@ -297,6 +301,60 @@ export function PlaceDetailPage() {
         refreshing={refreshing}
       />
 
+      {/* Sculpted Entrance Readiness Telemetry Bar (hidden in Simplified mode) */}
+      {data.entrances.length > 0 && (() => {
+        const usableGates = data.entrances.filter(
+          (e) => e.verdict.status === 'usable' || e.verdict.status === 'usable_with_help',
+        ).length;
+        const totalPositives = data.entrances.reduce((sum, e) => sum + e.positiveCount, 0);
+        const totalBarriers = data.entrances.reduce((sum, e) => sum + e.findingCount, 0);
+        const totalPulses = data.entrances.reduce(
+          (sum, e) => sum + (e.livePulse?.activeCount ?? 0),
+          0,
+        );
+        const metricMax = Math.max(1, totalPositives + totalBarriers);
+        return (
+          <section
+            aria-label="Entrance readiness overview"
+            className="ap-secondary-detail ap-card grid grid-cols-1 items-center gap-5 p-4 sm:grid-cols-12 sm:p-5"
+          >
+            <div className="flex items-center justify-around gap-4 sm:col-span-5">
+              <SculptedMetricRing
+                value={usableGates}
+                max={data.entrances.length}
+                displayValue={`${usableGates}/${data.entrances.length}`}
+                label="Accessible gates"
+                sublabel="For your profile"
+                tone={usableGates > 0 ? 'teal' : 'danger'}
+                size="sm"
+              />
+              <SculptedMetricRing
+                value={totalPulses}
+                max={Math.max(3, totalPulses)}
+                label="Live Pulse"
+                sublabel="Last 6 hours"
+                tone={totalPulses > 0 ? 'usable' : 'charcoal'}
+                size="sm"
+              />
+            </div>
+            <div className="space-y-2.5 sm:col-span-7">
+              <EditorialMetricBar
+                label="Verified positive features (ramps, handrails, lifts)"
+                count={totalPositives}
+                total={metricMax}
+                tone="teal"
+              />
+              <EditorialMetricBar
+                label="Documented barriers across mapped gates"
+                count={totalBarriers}
+                total={metricMax}
+                tone="charcoal"
+              />
+            </div>
+          </section>
+        );
+      })()}
+
       {/* Responsive 2-Column Workspace */}
       <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-12 lg:gap-8">
         {/* Left Column: Personal Verdict, Conversational Actions & Entrances */}
@@ -367,20 +425,58 @@ export function PlaceDetailPage() {
             </div>
 
             {data.entrances.length === 0 ? (
-              <StatusCard
-                title="No entrances checked yet"
-                description="Google Maps shows limited flags for this place. Film a 60–90 second route video from the drop-off point so everyone knows what to expect."
-                action={
-                  <Link
-                    to={captureUrl}
-                    className="inline-flex min-h-[52px] items-center justify-center rounded-full bg-[var(--ap-primary)] px-6 text-base font-bold text-[var(--ap-primary-fg)]"
-                  >
-                    Film first entrance
-                  </Link>
-                }
-              />
+              <div className="space-y-4">
+                {data.latestInfo && (
+                  <LatestAvailableInfoCard
+                    latestInfo={data.latestInfo}
+                    captureUrl={captureUrl}
+                    onAskCamera={() => setAskSheetOpen(true)}
+                  />
+                )}
+                <div
+                  data-testid="unverified-place-baseline"
+                  className="ap-card space-y-3 border-[var(--ap-border)] p-4 sm:p-5"
+                >
+                  <p className="text-xs font-extrabold uppercase tracking-wider text-[var(--ap-text-muted)]">
+                    Google Places Attributes (Supplementary · Unverified Route)
+                  </p>
+                  <dl className="grid grid-cols-2 gap-2.5 sm:grid-cols-4">
+                    {(
+                      [
+                        ['Entrance', data.googleMapsBaseline.wheelchairAccessibleEntrance],
+                        ['Parking', data.googleMapsBaseline.wheelchairAccessibleParking],
+                        ['Restroom', data.googleMapsBaseline.wheelchairAccessibleRestroom],
+                        ['Seating', data.googleMapsBaseline.wheelchairAccessibleSeating],
+                      ] as const
+                    ).map(([label, val]) => (
+                      <div
+                        key={label}
+                        className={`rounded-2xl border p-3 ${
+                          val === true
+                            ? 'border-[var(--ap-usable-border)]/60 bg-[var(--ap-usable-bg)] text-[var(--ap-usable-text)]'
+                            : val === false
+                              ? 'border-[var(--ap-not-usable-border)]/60 bg-[var(--ap-not-usable-bg)] text-[var(--ap-not-usable-text)]'
+                              : 'border-[var(--ap-border)] bg-[var(--ap-surface-muted)] text-[var(--ap-text-muted)]'
+                        }`}
+                      >
+                        <dt className="text-[11px] font-bold uppercase tracking-wider">{label}</dt>
+                        <dd className="mt-0.5 text-sm font-extrabold">
+                          {val === true ? 'Listed' : val === false ? 'Not listed' : 'Unknown'}
+                        </dd>
+                      </div>
+                    ))}
+                  </dl>
+                </div>
+              </div>
             ) : (
               <div className="space-y-4">
+                {data.latestInfo && (
+                  <LatestAvailableInfoCard
+                    latestInfo={data.latestInfo}
+                    captureUrl={captureUrl}
+                    compact={!data.latestInfo.conflictNotice}
+                  />
+                )}
                 {data.entrances.map((card) => {
                   const isSelected = card.entrance.entranceId === selectedEntranceId;
                   return (
@@ -491,12 +587,16 @@ export function PlaceDetailPage() {
                 bestEntranceId={data.bestEntranceId}
                 selectedEntranceId={selectedEntranceId}
                 onSelectEntrance={setSelectedEntranceId}
+                fallbackDropOffPoint={data.latestInfo?.recommendedDropOffPoint}
+                dropOffSourceType={data.latestInfo?.dropOffSourceType}
               />
             )}
             <DriverHandoffCard
               place={data.place}
               entrance={selectedEntranceCard.entrance}
               language={language}
+              dropOffPointFallback={data.latestInfo?.recommendedDropOffPoint}
+              dropOffSourceType={data.latestInfo?.dropOffSourceType}
             />
             <AccessPulsePanel
               placeId={data.place.placeId}

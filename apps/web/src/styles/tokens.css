@@ -3,31 +3,32 @@
  */
 :root,
 html[data-theme="light"] {
-  --ap-bg: #f8fafc;
-  --ap-bg-subtle: #f1f5f9;
+  --ap-bg: #f6f8f9;
+  --ap-bg-subtle: #edf2f4;
   --ap-surface: #ffffff;
-  --ap-surface-glass: rgba(255, 255, 255, 0.84);
-  --ap-surface-muted: #f1f5f9;
+  --ap-surface-glass: rgba(255, 255, 255, 0.88);
+  --ap-surface-muted: #eff4f6;
 
-  --ap-border: #e2e8f0;
-  --ap-border-strong: #94a3b8;
+  --ap-border: #dce4e8;
+  --ap-border-strong: #8799a4;
 
-  --ap-text: #0f172a;
-  --ap-text-muted: #475569;
+  --ap-text: #11181c;
+  --ap-text-muted: #3e4c59;
+  --ap-text-secondary: #3e4c59;
 
-  /* Signature Deep Teal (#0D6E66 gives >5.8:1 AA contrast on both #FFFFFF and #F0FDFA) */
-  --ap-primary: #0d6e66;
-  --ap-primary-hover: #0a5852;
+  /* Signature Deep Teal (#0C6B63 gives >6.2:1 AA contrast on #FFFFFF and #ECFDF9) */
+  --ap-primary: #0c6b63;
+  --ap-primary-hover: #08544d;
   --ap-primary-fg: #ffffff;
-  --ap-primary-soft: #f0fdfa;
+  --ap-primary-soft: #ecfdf9;
   --ap-primary-border: #99f6e4;
   --ap-focus: #0284c7;
 
-  /* Subtle Gemini ambient spectrum (teal -> sky -> violet) */
-  --ap-aura-1: rgba(20, 184, 166, 0.11);
-  --ap-aura-2: rgba(56, 189, 248, 0.09);
-  --ap-aura-3: rgba(139, 92, 246, 0.07);
-  --ap-accent-gradient: linear-gradient(135deg, #0d9488 0%, #0284c7 58%, #6366f1 100%);
+  /* Architectural charcoal -> deep teal -> mint pulse spectrum */
+  --ap-aura-1: rgba(20, 184, 166, 0.09);
+  --ap-aura-2: rgba(17, 24, 28, 0.04);
+  --ap-aura-3: rgba(45, 212, 191, 0.08);
+  --ap-accent-gradient: linear-gradient(135deg, #11181c 0%, #0d7a71 52%, #14b8a6 100%);
 
   /* Verdict semantics — always paired with icon + explicit status text */
   --ap-usable-bg: #ecfdf5;
@@ -58,24 +59,26 @@ html[data-theme="light"] {
   --ap-radius-lg: 1.75rem;
   --ap-touch-min: 3.5rem;
 
-  --ap-shadow-xs: 0 1px 2px rgba(15, 23, 42, 0.04);
-  --ap-shadow-sm: 0 2px 8px -2px rgba(15, 23, 42, 0.06), 0 1px 3px -1px rgba(15, 23, 42, 0.04);
-  --ap-shadow-md: 0 12px 32px -8px rgba(15, 23, 42, 0.08), 0 4px 12px -4px rgba(15, 23, 42, 0.04);
-  --ap-shadow-omnibar: 0 10px 36px -6px rgba(13, 110, 102, 0.12), 0 2px 10px -2px rgba(15, 23, 42, 0.06);
+  --ap-shadow-xs: 0 1px 2px rgba(17, 24, 28, 0.04);
+  --ap-shadow-sm: 0 3px 10px -3px rgba(17, 24, 28, 0.07), 0 1px 3px -1px rgba(17, 24, 28, 0.04);
+  --ap-shadow-md: 0 14px 34px -10px rgba(17, 24, 28, 0.1), 0 4px 12px -4px rgba(17, 24, 28, 0.04);
+  --ap-shadow-sculpt: 0 10px 26px -10px rgba(17, 24, 28, 0.14), 0 2px 6px -1px rgba(17, 24, 28, 0.06), inset 0 1px 0 rgba(255, 255, 255, 0.9);
+  --ap-shadow-omnibar: 0 12px 38px -8px rgba(12, 107, 99, 0.14), 0 2px 10px -2px rgba(17, 24, 28, 0.06);
 }
 
 html[data-theme="dark"] {
-  --ap-bg: #0b0f19;
-  --ap-bg-subtle: #101625;
-  --ap-surface: #131b2e;
-  --ap-surface-glass: rgba(19, 27, 46, 0.84);
-  --ap-surface-muted: #1b253b;
+  --ap-bg: #090e13;
+  --ap-bg-subtle: #0f161e;
+  --ap-surface: #121a23;
+  --ap-surface-glass: rgba(18, 26, 35, 0.86);
+  --ap-surface-muted: #19232f;
 
-  --ap-border: #26334d;
-  --ap-border-strong: #64748b;
+  --ap-border: #243340;
+  --ap-border-strong: #677d8f;
 
-  --ap-text: #f8fafc;
-  --ap-text-muted: #94a3b8;
+  --ap-text: #f4f7f8;
+  --ap-text-muted: #a6b6c2;
+  --ap-text-secondary: #a6b6c2;
 
   --ap-primary: #2dd4bf;
   --ap-primary-hover: #5eead4;
@@ -85,9 +88,9 @@ html[data-theme="dark"] {
   --ap-focus: #38bdf8;
 
   --ap-aura-1: rgba(45, 212, 191, 0.12);
-  --ap-aura-2: rgba(56, 189, 248, 0.09);
-  --ap-aura-3: rgba(139, 92, 246, 0.09);
-  --ap-accent-gradient: linear-gradient(135deg, #2dd4bf 0%, #38bdf8 55%, #818cf8 100%);
+  --ap-aura-2: rgba(20, 184, 166, 0.08);
+  --ap-aura-3: rgba(56, 189, 248, 0.06);
+  --ap-accent-gradient: linear-gradient(135deg, #2dd4bf 0%, #14b8a6 55%, #38bdf8 100%);
 
   --ap-usable-bg: rgba(16, 185, 129, 0.14);
   --ap-usable-border: #34d399;
@@ -114,5 +117,118 @@ html[data-theme="dark"] {
   --ap-shadow-xs: 0 1px 2px rgba(0, 0, 0, 0.3);
   --ap-shadow-sm: 0 4px 14px -2px rgba(0, 0, 0, 0.35);
   --ap-shadow-md: 0 16px 40px -8px rgba(0, 0, 0, 0.45);
+  --ap-shadow-sculpt: 0 14px 32px -10px rgba(0, 0, 0, 0.55), inset 0 1px 0 rgba(255, 255, 255, 0.05);
   --ap-shadow-omnibar: 0 14px 40px -6px rgba(0, 0, 0, 0.55), 0 0 0 1px rgba(45, 212, 191, 0.15);
+}
+
+/* High-Contrast Light Theme (WCAG AAA >= 7:1 contrast across core text & controls) */
+html[data-theme="light"][data-contrast="high"] {
+  --ap-bg: #ffffff;
+  --ap-bg-subtle: #f8fafc;
+  --ap-surface: #ffffff;
+  --ap-surface-glass: #ffffff;
+  --ap-surface-muted: #f1f5f9;
+
+  --ap-border: #0f172a;
+  --ap-border-strong: #000000;
+
+  --ap-text: #000000;
+  --ap-text-muted: #1e293b;
+  --ap-text-secondary: #1e293b;
+
+  --ap-primary: #064e3b;
+  --ap-primary-hover: #022c22;
+  --ap-primary-fg: #ffffff;
+  --ap-primary-soft: #ecfdf5;
+  --ap-primary-border: #064e3b;
+  --ap-focus: #003d7a;
+
+  --ap-aura-1: transparent;
+  --ap-aura-2: transparent;
+  --ap-aura-3: transparent;
+  --ap-accent-gradient: linear-gradient(135deg, #064e3b 0%, #003d7a 100%);
+
+  --ap-usable-bg: #d1fae5;
+  --ap-usable-border: #064e3b;
+  --ap-usable-text: #022c22;
+
+  --ap-help-bg: #fef3c7;
+  --ap-help-border: #78350f;
+  --ap-help-text: #451a03;
+
+  --ap-not-usable-bg: #fee2e2;
+  --ap-not-usable-border: #7f1d1d;
+  --ap-not-usable-text: #450a0a;
+
+  --ap-unknown-bg: #e2e8f0;
+  --ap-unknown-border: #0f172a;
+  --ap-unknown-text: #000000;
+
+  --ap-map-ground: #f8fafc;
+  --ap-map-road: #cbd5e1;
+  --ap-map-building: #ffffff;
+  --ap-map-building-stroke: #0f172a;
+  --ap-map-path: #0f172a;
+
+  --ap-shadow-xs: none;
+  --ap-shadow-sm: 0 0 0 1px #0f172a;
+  --ap-shadow-md: 0 0 0 2px #0f172a;
+  --ap-shadow-sculpt: none;
+  --ap-shadow-omnibar: 0 0 0 2px #000000;
+}
+
+/* High-Contrast Dark Theme (WCAG AAA >= 7:1 contrast across core text & controls) */
+html[data-theme="dark"][data-contrast="high"] {
+  --ap-bg: #000000;
+  --ap-bg-subtle: #090d16;
+  --ap-surface: #090d16;
+  --ap-surface-glass: #000000;
+  --ap-surface-muted: #111827;
+
+  --ap-border: #f8fafc;
+  --ap-border-strong: #ffffff;
+
+  --ap-text: #ffffff;
+  --ap-text-muted: #e2e8f0;
+  --ap-text-secondary: #e2e8f0;
+
+  --ap-primary: #5eead4;
+  --ap-primary-hover: #99f6e4;
+  --ap-primary-fg: #000000;
+  --ap-primary-soft: #042f2e;
+  --ap-primary-border: #5eead4;
+  --ap-focus: #facc15;
+
+  --ap-aura-1: transparent;
+  --ap-aura-2: transparent;
+  --ap-aura-3: transparent;
+  --ap-accent-gradient: linear-gradient(135deg, #5eead4 0%, #7dd3fc 100%);
+
+  --ap-usable-bg: #022c22;
+  --ap-usable-border: #6ee7b7;
+  --ap-usable-text: #ecfdf5;
+
+  --ap-help-bg: #451a03;
+  --ap-help-border: #fde047;
+  --ap-help-text: #fefce8;
+
+  --ap-not-usable-bg: #450a0a;
+  --ap-not-usable-border: #fca5a5;
+  --ap-not-usable-text: #fef2f2;
+
+  --ap-unknown-bg: #111827;
+  --ap-unknown-border: #f8fafc;
+  --ap-unknown-text: #ffffff;
+
+  --ap-map-ground: #000000;
+  --ap-map-road: #1f2937;
+  --ap-map-building: #090d16;
+  --ap-map-building-stroke: #f8fafc;
+  --ap-map-path: #f8fafc;
+
+  --ap-shadow-xs: none;
+  --ap-shadow-sm: 0 0 0 1px #f8fafc;
+  --ap-shadow-md: 0 0 0 2px #f8fafc;
+  --ap-shadow-sculpt: none;
+  --ap-shadow-omnibar: 0 0 0 2px #ffffff;
 }

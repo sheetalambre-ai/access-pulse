@@ -34,6 +34,7 @@ const AskFallbackJsonSchema = z.object({
   language: LanguageCodeSchema.default('en'),
   profile: MobilityProfileSchema.optional(),
   placeId: z.string().min(1).optional(),
+  includeAudio: z.boolean().default(true),
 });
 
 export const voiceRoutes =
@@ -152,6 +153,7 @@ export const voiceRoutes =
               language: langParsed.data,
               profile,
               placeId: fields.placeId || undefined,
+              includeAudio: fields.includeAudio !== 'false',
             },
             storage,
             { enableGeminiPhrasing: true },
@@ -177,6 +179,7 @@ export const voiceRoutes =
             language: parsed.data.language,
             profile,
             placeId: parsed.data.placeId,
+            includeAudio: parsed.data.includeAudio,
           },
           storage,
           { enableGeminiPhrasing: true },

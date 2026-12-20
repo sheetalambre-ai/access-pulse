@@ -10,8 +10,9 @@ import {
   Map as MapIcon,
   Navigation,
 } from 'lucide-react';
-import type { EntranceSummaryCard, Place } from '@accesspulse/shared';
+import type { EntranceSummaryCard, GeoPoint, InformationSourceType, Place } from '@accesspulse/shared';
 import { useAnnouncer } from '../lib/live-region';
+import { useAccessibility } from '../lib/accessibility-context';
 import { GoogleEntranceMap, GooglePlacesOverviewMap } from '../maps/GoogleEntranceMap';
 import {
   SvgEntranceMapFallback,
@@ -30,6 +31,8 @@ interface EntranceWayfindingMapProps {
   bestEntranceId: string | null;
   selectedEntranceId: string | null;
   onSelectEntrance: (entranceId: string) => void;
+  fallbackDropOffPoint?: GeoPoint;
+  dropOffSourceType?: InformationSourceType;
 }
 
 export function EntranceWayfindingMap({
@@ -38,8 +41,11 @@ export function EntranceWayfindingMap({
   bestEntranceId,
   selectedEntranceId,
   onSelectEntrance,
+  fallbackDropOffPoint,
+  dropOffSourceType,
 }: EntranceWayfindingMapProps) {
   const { announce } = useAnnouncer();
+  const { prefs } = useAccessibility();
   const headingId = useId();
   const {
     effectiveMode,
@@ -47,7 +53,7 @@ export function EntranceWayfindingMap({
     isLoading,
     toggleMode,
     reportMapError,
-  } = useGoogleMapsMode();
+  } = useGoogleMapsMode({ preferSchematic: prefs.screenReaderSupport });
 
   const activeId = selectedEntranceId ?? bestEntranceId ?? entrances[0]?.entrance.entranceId ?? null;
   const activeCard =
@@ -55,9 +61,19 @@ export function EntranceWayfindingMap({
 
   const directionsUrl = useMemo(() => {
     const target =
-      activeCard?.entrance.dropOffPoint ?? activeCard?.entrance.location ?? place.location;
+      activeCard?.entrance.dropOffPoint ??
+      activeCard?.entrance.location ??
+      fallbackDropOffPoint ??
+      place.location;
     return buildDirectionsUrl(target.lat, target.lng);
-  }, [activeCard, place.location]);
+  }, [activeCard, fallbackDropOffPoint, place.location]);
+
+  const unverifiedDropOffNote =
+    !activeCard?.entrance.dropOffPoint &&
+    dropOffSourceType === 'google_places' &&
+    fallbackDropOffPoint
+      ? 'Google Places drop-off (unverified route)'
+      : null;
 
   const handleToggleMode = () => {
     const result = toggleMode();
@@ -132,6 +148,15 @@ export function EntranceWayfindingMap({
       </div>
 
       {/* Non-alarmist fallback notice */}
+      {unverifiedDropOffNote && (
+        <div
+          role="status"
+          className="flex items-start gap-2 border-b border-[var(--ap-help-border)]/40 bg-[var(--ap-help-bg)] px-4 py-2 text-xs font-semibold text-[var(--ap-help-text)] sm:px-5"
+        >
+          <Info className="mt-0.5 h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+          <span>{unverifiedDropOffNote}</span>
+        </div>
+      )}
       {fallbackNotice && effectiveMode === 'schematic' && (
         <div
           data-testid="map-fallback-notice"
@@ -172,6 +197,51 @@ export function EntranceWayfindingMap({
           selectedEntranceId={selectedEntranceId}
           onSelectEntrance={onSelectEntrance}
         />
+      )}
+
+      {/* Accessible structured entrance list for Screen Reader Support */}
+      {prefs.screenReaderSupport && entrances.length > 0 && (
+        <div
+          data-testid="sr-entrance-list"
+          className="border-t border-[var(--ap-border)] bg-[var(--ap-surface-muted)]/40 px-4 py-3.5 sm:px-5"
+        >
+          <p className="mb-2 text-xs font-extrabold uppercase tracking-wider text-[var(--ap-primary)]">
+            Accessible Entrance List (screen-reader order)
+          </p>
+          <ol className="space-y-2">
+            {entrances.map((card) => {
+              const style = VERDICT_PIN_STYLES[card.verdict.status];
+              const isSelected = card.entrance.entranceId === activeId;
+              return (
+                <li key={card.entrance.entranceId}>
+                  <button
+                    type="button"
+                    aria-pressed={isSelected}
+                    onClick={() => {
+                      onSelectEntrance(card.entrance.entranceId);
+                      announce(`${card.entrance.label}: ${style.label}. ${card.verdict.oneLineReason}`);
+                    }}
+                    className={`flex min-h-[48px] w-full flex-col items-start gap-0.5 rounded-xl border px-3.5 py-2.5 text-left transition-colors ${
+                      isSelected
+                        ? 'border-[var(--ap-primary)] bg-[var(--ap-primary-soft)] text-[var(--ap-text)]'
+                        : 'border-[var(--ap-border-strong)]/60 bg-[var(--ap-surface)] text-[var(--ap-text)] hover:border-[var(--ap-primary)]'
+                    }`}
+                  >
+                    <span className="text-sm font-bold">
+                      {card.entrance.label} — {style.label}
+                    </span>
+                    <span className="text-xs text-[var(--ap-text-muted)]">
+                      {card.entrance.dropOffLandmark
+                        ? `Drop-off: ${card.entrance.dropOffLandmark}. `
+                        : ''}
+                      {card.verdict.oneLineReason}
+                    </span>
+                  </button>
+                </li>
+              );
+            })}
+          </ol>
+        </div>
       )}
 
       {/* Selected entrance quick bar */}

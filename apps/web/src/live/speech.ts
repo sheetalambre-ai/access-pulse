@@ -1,6 +1,12 @@
 import type { LanguageCode } from '@accesspulse/shared';
 import { speakText } from '../lib/api';
-import { playAudioBlob, stopHtmlAudio } from './audio';
+import {
+  isHtmlAudioPaused,
+  pauseHtmlAudio,
+  playAudioBlob,
+  resumeHtmlAudio,
+  stopHtmlAudio,
+} from './audio';
 
 export type BargeInCommand = 'stop' | 'repeat' | null;
 
@@ -78,6 +84,48 @@ export function stopSpeaking(): void {
       // ignore
     }
   }
+}
+
+export function pauseSpeaking(): boolean {
+  if (pauseHtmlAudio()) return true;
+  if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
+    try {
+      if (window.speechSynthesis.speaking && !window.speechSynthesis.paused) {
+        window.speechSynthesis.pause();
+        return true;
+      }
+    } catch {
+      // ignore
+    }
+  }
+  return false;
+}
+
+export function resumeSpeaking(): boolean {
+  if (resumeHtmlAudio()) return true;
+  if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
+    try {
+      if (window.speechSynthesis.paused) {
+        window.speechSynthesis.resume();
+        return true;
+      }
+    } catch {
+      // ignore
+    }
+  }
+  return false;
+}
+
+export function isSpeakingPaused(): boolean {
+  if (isHtmlAudioPaused()) return true;
+  if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
+    try {
+      return window.speechSynthesis.paused;
+    } catch {
+      return false;
+    }
+  }
+  return false;
 }
 
 function speakWithBrowserSynthesis(

@@ -14,14 +14,17 @@ import {
   Volume2,
   X,
 } from 'lucide-react';
-import type { Entrance, LanguageCode, Place } from '@accesspulse/shared';
+import type { Entrance, GeoPoint, InformationSourceType, LanguageCode, Place } from '@accesspulse/shared';
 import { useAnnouncer } from '../lib/live-region';
+import { useAccessibility } from '../lib/accessibility-context';
 import { speakWithFallback, stopSpeaking } from '../live';
 
 export interface DriverHandoffCardProps {
   place: Place;
   entrance: Entrance;
   language: LanguageCode;
+  dropOffPointFallback?: GeoPoint;
+  dropOffSourceType?: InformationSourceType;
   className?: string;
 }
 
@@ -78,9 +81,12 @@ export function DriverHandoffCard({
   place,
   entrance,
   language,
+  dropOffPointFallback,
+  dropOffSourceType,
   className = '',
 }: DriverHandoffCardProps): ReactElement {
   const { announce } = useAnnouncer();
+  const { speechRate } = useAccessibility();
   const headingId = useId();
   const modalHeadingId = useId();
 
@@ -121,9 +127,16 @@ export function DriverHandoffCard({
   }, [entrance, place, driverLang]);
 
   const directionsUrl = useMemo(() => {
-    const target = entrance.dropOffPoint ?? entrance.location ?? place.location;
+    const target =
+      entrance.dropOffPoint ?? entrance.location ?? dropOffPointFallback ?? place.location;
     return `https://www.google.com/maps/dir/?api=1&destination=${target.lat},${target.lng}`;
-  }, [entrance.dropOffPoint, entrance.location, place.location]);
+  }, [dropOffPointFallback, entrance.dropOffPoint, entrance.location, place.location]);
+
+  const pinProvenanceLabel = entrance.dropOffPoint
+    ? 'Verified drop-off'
+    : dropOffSourceType === 'google_places' && dropOffPointFallback
+      ? 'Google Places pin · Unverified'
+      : 'Building pin · Unverified';
 
   const activeLangAttr = useMemo(
     () => DRIVER_LANG_OPTIONS.find((opt) => opt.code === driverLang)?.langAttr ?? 'en',
@@ -153,7 +166,7 @@ export function DriverHandoffCard({
       const result = await speakWithFallback({
         text: driverPhrase,
         language: driverLang,
-        speechRate: 0.95,
+        speechRate,
         onStateChange: (state) => {
           if (state === 'speaking') {
             setAudioState('playing');
@@ -171,7 +184,7 @@ export function DriverHandoffCard({
     } catch {
       setAudioState('idle');
     }
-  }, [audioState, driverPhrase, driverLang, announce]);
+  }, [audioState, driverPhrase, driverLang, announce, speechRate]);
 
   const handleCopy = async () => {
     const ok = await copyTextToClipboard(driverPhrase);
@@ -275,10 +288,20 @@ export function DriverHandoffCard({
                 >
                   Driver Handoff
                 </h2>
-                {entrance.entranceVerified === true && (
-                  <span className="inline-flex items-center gap-1 rounded-full border border-[var(--ap-usable-border)]/50 bg-[var(--ap-usable-bg)] px-2.5 py-0.5 text-[11px] font-bold text-[var(--ap-usable-text)]">
+                {entrance.entranceVerified === true ? (
+                  <span
+                    data-testid="driver-pin-provenance"
+                    className="inline-flex items-center gap-1 rounded-full border border-[var(--ap-usable-border)]/50 bg-[var(--ap-usable-bg)] px-2.5 py-0.5 text-[11px] font-bold text-[var(--ap-usable-text)]"
+                  >
                     <BadgeCheck className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
                     <span>Verified</span>
+                  </span>
+                ) : (
+                  <span
+                    data-testid="driver-pin-provenance"
+                    className="inline-flex items-center gap-1 rounded-full border border-[var(--ap-help-border)]/60 bg-[var(--ap-help-bg)] px-2.5 py-0.5 text-[11px] font-bold text-[var(--ap-help-text)]"
+                  >
+                    <span>{pinProvenanceLabel}</span>
                   </span>
                 )}
               </div>

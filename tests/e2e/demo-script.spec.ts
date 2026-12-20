@@ -31,7 +31,7 @@ test.describe('AccessPulse Core E2E Demo Flows (390x844)', () => {
 
     // Google Maps baseline comparison
     await expect(page.getByText(/Google Maps says/i)).toBeVisible();
-    await expect(page.getByText(/Wheelchair-accessible entrance/i)).toBeVisible();
+    await expect(page.getByText('Wheelchair-accessible entrance', { exact: true })).toBeVisible();
 
     // Deterministic verdicts for default Manual wheelchair profile
     const mainGateRegion = page.getByRole('region', { name: /Main Gate/i });

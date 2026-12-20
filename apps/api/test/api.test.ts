@@ -324,6 +324,20 @@ describe('AccessPulse API security, safety, & routes', () => {
         language: 'hi',
         speechRate: 0.95,
         handsFree: false,
+        accessibility: {
+          lowVisionMode: true,
+          textScale: 'xlarge',
+          highContrast: true,
+          strongFocus: true,
+          largerControls: true,
+          voiceFirstMode: true,
+          screenReaderSupport: true,
+          reducedMotion: 'reduce',
+          simplifiedInterface: true,
+          captionsEnabled: true,
+          showTranscriptHistory: true,
+          visualAudioAlerts: true,
+        },
       },
     });
     expect(putRes.statusCode).toBe(200);
@@ -336,6 +350,20 @@ describe('AccessPulse API security, safety, & routes', () => {
     expect(getRes.statusCode).toBe(200);
     expect(getRes.json().profile.language).toBe('hi');
     expect(getRes.json().profile.thresholds.maxStepCount).toBe(1);
+    expect(getRes.json().profile.accessibility).toMatchObject({
+      lowVisionMode: true,
+      textScale: 'xlarge',
+      highContrast: true,
+      strongFocus: true,
+      largerControls: true,
+      voiceFirstMode: true,
+      screenReaderSupport: true,
+      reducedMotion: 'reduce',
+      simplifiedInterface: true,
+      captionsEnabled: true,
+      showTranscriptHistory: true,
+      visualAudioAlerts: true,
+    });
   });
 
   it('POST /api/audits requires auth, validates multipart/video, and enforces 90s server limit', async () => {

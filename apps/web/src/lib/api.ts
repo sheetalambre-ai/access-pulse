@@ -260,6 +260,7 @@ export interface AskFallbackJsonBody {
   language: LanguageCode;
   profile: MobilityProfile;
   placeId?: string;
+  includeAudio?: boolean;
 }
 
 export interface AskFallbackResponse {
