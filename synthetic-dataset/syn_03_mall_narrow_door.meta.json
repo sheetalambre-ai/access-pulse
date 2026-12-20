@@ -1,0 +1,86 @@
+{
+  "scenarioId": "syn_03_mall_narrow_door",
+  "provenance": "synthetic_demo",
+  "isSyntheticSimulation": true,
+  "buildingType": "mall",
+  "buildingTypeLabel": "Mall",
+  "fictionalPlaceTitle": "Simulated Retail Arcade (Fictional)",
+  "intendedVisualConditions": "Smooth level granite plaza approach from drop-off leading directly to a single-leaf propped-open glass entrance door flanked by fixed glass side panels.",
+  "durationSeconds": 60,
+  "videoFilename": "syn_03_mall_narrow_door_synthetic.mp4",
+  "videoUrl": "/media/synthetic/syn_03_mall_narrow_door_synthetic.mp4",
+  "thumbnailUrl": "/media/synthetic/thumbs/syn_03_mall_narrow_door_01.jpg",
+  "routeSummary": "Fictional walkthrough across a wide, flat granite drop-off plaza with zero steps leading up to a single-leaf glass doorway whose active opening may restrict wider mobility devices.",
+  "timestamps": [
+    {
+      "start": "00:00",
+      "end": "00:19",
+      "feature": "Level drop-off apron",
+      "description": "Flat granite drop-off lane bordered by steel bollards outside the retail arcade."
+    },
+    {
+      "start": "00:20",
+      "end": "00:39",
+      "feature": "Step-free plaza approach",
+      "description": "Wide smooth granite walkway with no steps or kerbs leading straight to the vestibule."
+    },
+    {
+      "start": "00:40",
+      "end": "00:59",
+      "feature": "Single-leaf glass doorway",
+      "description": "Single-leaf propped-open glass entrance flanked by fixed glass side panels and metal mullions."
+    }
+  ],
+  "positives": [
+    "level_entrance",
+    "good_lighting"
+  ],
+  "expectedObservations": [
+    {
+      "findingId": "syn_fnd_03_1",
+      "auditId": "syn_03_mall_narrow_door",
+      "type": "door_heavy_or_narrow",
+      "start": "00:41",
+      "end": "00:58",
+      "startSeconds": 41,
+      "severity": 4,
+      "confidence": "medium",
+      "description": "Only a single glass door leaf is open; active clear opening width may be restrictive for wider power wheelchairs and requires tape measurement.",
+      "estimate": {
+        "quantity": "width_cm",
+        "value": 78,
+        "basis": "Unverified visual estimate relative to single-leaf glass panel (synthetic simulation)",
+        "isMeasured": false
+      },
+      "alternativesSeen": [
+        "Level granite approach with no steps"
+      ],
+      "framePath": "thumbs/syn_03_mall_narrow_door_03.jpg",
+      "frameUrl": "/media/synthetic/thumbs/syn_03_mall_narrow_door_03.jpg",
+      "contributorVerdict": "pending",
+      "provenance": "synthetic_demo"
+    }
+  ],
+  "unobservableProperties": [
+    "Exact doorway clear opening width in millimetres/centimetres",
+    "Whether adjacent fixed-looking panels unlock during peak hours",
+    "Interior lift dimensions, floor surface slipperiness when wet, and restroom accessibility"
+  ],
+  "matchCategories": [
+    "mall",
+    "shopping",
+    "retail",
+    "food_court",
+    "supermarket"
+  ],
+  "matchKeywords": [
+    "mall",
+    "shopping",
+    "food court",
+    "narrow door",
+    "doorway",
+    "level",
+    "power chair"
+  ],
+  "disclaimer": "Synthetic AI-generated simulation video for software testing and model evaluation only. Not a recording of a real building and never published as a real accessibility audit."
+}

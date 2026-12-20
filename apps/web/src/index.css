@@ -69,15 +69,132 @@ html[data-contrast="high"] [data-ap-tour-highlight="true"] {
   border-radius: var(--ap-radius);
   box-shadow: var(--ap-shadow-sm);
   transition:
-    border-color 180ms cubic-bezier(0.2, 0, 0, 1),
-    box-shadow 180ms cubic-bezier(0.2, 0, 0, 1),
-    transform 180ms cubic-bezier(0.2, 0, 0, 1);
+    border-color var(--ap-dur-base) var(--ap-ease-out),
+    box-shadow var(--ap-dur-base) var(--ap-ease-out),
+    transform var(--ap-dur-base) var(--ap-ease-out);
 }
 
 .ap-card-interactive:hover {
-  border-color: var(--ap-border-strong);
+  border-color: var(--ap-primary-border);
   box-shadow: var(--ap-shadow-md);
-  transform: translateY(-1px);
+  transform: translateY(-2px);
+}
+
+.ap-card-interactive:active {
+  transform: translateY(0) scale(0.995);
+}
+
+.ap-btn-interactive {
+  transition:
+    background-color var(--ap-dur-fast) ease,
+    border-color var(--ap-dur-fast) ease,
+    color var(--ap-dur-fast) ease,
+    box-shadow var(--ap-dur-fast) ease,
+    transform var(--ap-dur-fast) var(--ap-ease-out);
+}
+
+.ap-btn-interactive svg {
+  transition: transform var(--ap-dur-fast) var(--ap-ease-out);
+}
+
+.ap-btn-interactive:hover:not(:disabled) svg {
+  transform: scale(1.06);
+}
+
+.ap-btn-interactive:active:not(:disabled) {
+  transform: scale(0.985);
+}
+
+.ap-img-zoom {
+  overflow: hidden;
+}
+
+.ap-img-zoom img {
+  transition: transform 280ms var(--ap-ease-out);
+}
+
+.ap-img-zoom:hover img {
+  transform: scale(1.03);
+}
+
+.ap-page-enter {
+  animation: ap-fade-up 260ms var(--ap-ease-out) both;
+}
+
+.ap-stagger-item {
+  animation: ap-fade-up 320ms var(--ap-ease-out) both;
+  animation-delay: calc(min(var(--stagger-index, 0), 8) * 42ms);
+}
+
+@keyframes ap-pulse-ring {
+  0% {
+    transform: scale(1);
+    opacity: 0.7;
+  }
+  75%,
+  100% {
+    transform: scale(2.2);
+    opacity: 0;
+  }
+}
+
+.ap-pulse-dot {
+  position: relative;
+  display: inline-flex;
+  height: 0.625rem;
+  width: 0.625rem;
+  flex-shrink: 0;
+  border-radius: 9999px;
+  background-color: currentColor;
+}
+
+.ap-pulse-dot::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: 9999px;
+  background-color: currentColor;
+  animation: ap-pulse-ring 2s var(--ap-ease-out) infinite;
+}
+
+.ap-expand-grid {
+  display: grid;
+  grid-template-rows: 0fr;
+  transition: grid-template-rows var(--ap-dur-base) var(--ap-ease-out);
+}
+
+.ap-expand-grid[data-open="true"] {
+  grid-template-rows: 1fr;
+}
+
+.ap-expand-grid > div {
+  overflow: hidden;
+}
+
+.ap-nav-link {
+  position: relative;
+  transition:
+    background-color var(--ap-dur-fast) ease,
+    color var(--ap-dur-fast) ease;
+}
+
+.ap-nav-link svg {
+  transition: transform var(--ap-dur-fast) var(--ap-ease-out);
+}
+
+.ap-nav-link:hover svg {
+  transform: scale(1.06);
+}
+
+.ap-nav-indicator {
+  position: absolute;
+  left: 0;
+  top: 22%;
+  bottom: 22%;
+  width: 3px;
+  border-radius: 9999px;
+  background-color: var(--ap-primary);
+  animation: ap-scale-in 180ms var(--ap-ease-out) both;
 }
 
 .ap-glass {
@@ -406,8 +523,22 @@ html[data-contrast="high"] [data-ap-tour-highlight="true"] {
     scroll-behavior: auto !important;
   }
 
-  .ap-card-interactive:hover {
-    transform: none;
+  .ap-card-interactive:hover,
+  .ap-card-interactive:active,
+  .ap-btn-interactive:hover svg,
+  .ap-img-zoom:hover img {
+    transform: none !important;
+  }
+
+  .ap-page-enter,
+  .ap-stagger-item,
+  .ap-nav-indicator,
+  .ap-pulse-dot::after {
+    animation: none !important;
+  }
+
+  .ap-pulse-dot::after {
+    display: none;
   }
 }
 
@@ -540,12 +671,25 @@ html[data-motion="reduced"] *::after {
   scroll-behavior: auto !important;
 }
 
-html[data-motion="reduced"] .ap-card-interactive:hover {
-  transform: none;
+html[data-motion="reduced"] .ap-card-interactive:hover,
+html[data-motion="reduced"] .ap-card-interactive:active,
+html[data-motion="reduced"] .ap-btn-interactive:hover svg,
+html[data-motion="reduced"] .ap-img-zoom:hover img {
+  transform: none !important;
+}
+
+html[data-motion="reduced"] .ap-page-enter,
+html[data-motion="reduced"] .ap-stagger-item,
+html[data-motion="reduced"] .ap-nav-indicator,
+html[data-motion="reduced"] .ap-pulse-dot::after,
+html[data-motion="reduced"] .ap-progress-beam {
+  animation: none !important;
 }
 
 html[data-motion="reduced"] .ap-pulse-halo,
-html[data-motion="reduced"] .ap-orb-ripple {
+html[data-motion="reduced"] .ap-orb-ripple,
+html[data-motion="reduced"] .ap-pulse-dot::after,
+html[data-motion="reduced"] .ap-progress-beam {
   display: none;
 }
 

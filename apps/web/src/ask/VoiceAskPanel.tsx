@@ -19,6 +19,7 @@ import { useI18n } from '../lib/i18n';
 import { useProfile } from '../lib/profile-context';
 import { useAccessibility } from '../lib/accessibility-context';
 import { useAnnouncer } from '../lib/live-region';
+import { playAnswerCoinFlipCue, playRecordStartCue, playRecordStopCue } from '../lib/sound-cues';
 import { CaptionedBanner } from '../components/CaptionedBanner';
 import { AskCompanionCard } from '../components/AskCompanionCard';
 import { useVoiceSession, speakWithFallback } from '../live';
@@ -145,6 +146,7 @@ export function VoiceAskPanel({
     Array<{ id: string; turnId: number; question: string; answer: string }>
   >([]);
   const lastLoggedAnswerRef = useRef('');
+  const lastCuedTurnRef = useRef(0);
 
   const session = useVoiceSession({
     language,
@@ -179,10 +181,22 @@ export function VoiceAskPanel({
   }, [session.lastAnswer, session.transcript, session.turnId]);
 
   useEffect(() => {
+    const answer = session.lastAnswer.trim();
+    if (!answer || session.turnId <= lastCuedTurnRef.current) return;
+    lastCuedTurnRef.current = session.turnId;
+    playAnswerCoinFlipCue();
+  }, [session.lastAnswer, session.turnId]);
+
+  useEffect(() => {
     setShowCaptionOverride(false);
   }, [session.caption]);
 
   const handleMicPress = async () => {
+    if (session.state === 'listening') {
+      playRecordStopCue();
+    } else if (session.state !== 'speaking') {
+      playRecordStartCue();
+    }
     await session.toggleTalk();
     if (session.state === 'listening') {
       announce(copy.statusIdle);

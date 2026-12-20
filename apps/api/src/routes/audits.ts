@@ -24,6 +24,13 @@ const PRIORITY_RANK = { P0: 0, P1: 1, P2: 2 } as const;
 const STALE_ANALYZING_TIMEOUT_MS = 5 * 60 * 1000;
 const activePipelineAuditIds = new Set<string>();
 
+const SYNTHETIC_ID_REGEX = /^syn_|synthetic[_-]?demo|_synthetic\.(mp4|webm|mov|mkv)$/i;
+
+export function isSyntheticIdentifier(value?: string): boolean {
+  if (!value) return false;
+  return SYNTHETIC_ID_REGEX.test(value.trim());
+}
+
 function extensionForVideoMime(mimeType: string): string {
   const lower = mimeType.toLowerCase();
   if (lower.includes('webm')) return '.webm';
@@ -166,6 +173,7 @@ export const auditsRoutes =
 
       let videoBuffer: Buffer | undefined;
       let videoMimeType = 'video/mp4';
+      let videoFilename = '';
       let voiceNoteBuffer: Buffer | undefined;
       let voiceNoteMimeType: string | undefined;
       const fields: Record<string, string> = {};
@@ -176,6 +184,7 @@ export const auditsRoutes =
           if (part.fieldname === 'video') {
             videoBuffer = buf;
             videoMimeType = part.mimetype || 'video/mp4';
+            videoFilename = part.filename || '';
           } else if (part.fieldname === 'voiceNote' && buf.length > 0) {
             voiceNoteBuffer = buf;
             voiceNoteMimeType = part.mimetype || 'audio/webm';
@@ -183,6 +192,20 @@ export const auditsRoutes =
         } else {
           fields[part.fieldname] = String(part.value ?? '').trim();
         }
+      }
+
+      if (
+        fields.provenance === 'synthetic_demo' ||
+        fields.isSynthetic === 'true' ||
+        isSyntheticIdentifier(fields.placeId) ||
+        isSyntheticIdentifier(fields.entranceLabel) ||
+        isSyntheticIdentifier(videoFilename)
+      ) {
+        return reply.code(403).send({
+          error:
+            'Synthetic demo videos and simulated scenarios cannot be uploaded or stored as real AccessPulse audits.',
+          code: 'SYNTHETIC_AUDIT_FORBIDDEN',
+        });
       }
 
       const parsedFields = CreateAuditFieldsSchema.safeParse({
@@ -324,6 +347,14 @@ export const auditsRoutes =
     });
 
     app.post<{ Params: { id: string } }>('/api/findings/:id/review', async (req, reply) => {
+      if (isSyntheticIdentifier(req.params.id)) {
+        return reply.code(403).send({
+          error:
+            'Synthetic demo observations cannot be reviewed through the real findings endpoint. Use /api/synthetic-demos/:scenarioId/simulate-review instead.',
+          code: 'SYNTHETIC_AUDIT_FORBIDDEN',
+        });
+      }
+
       const authUser = await requireAuth(req, reply, storage, options);
       if (!authUser) return;
 
@@ -398,6 +429,13 @@ export const auditsRoutes =
     });
 
     app.post<{ Params: { id: string } }>('/api/audits/:id/publish', async (req, reply) => {
+      if (isSyntheticIdentifier(req.params.id)) {
+        return reply.code(403).send({
+          error: 'Synthetic demo scenarios cannot be published as real AccessPulse audits.',
+          code: 'SYNTHETIC_AUDIT_FORBIDDEN',
+        });
+      }
+
       const authUser = await requireAuth(req, reply, storage, options);
       if (!authUser) return;
 
@@ -406,6 +444,16 @@ export const auditsRoutes =
         return reply.code(404).send({
           error: 'Audit not found.',
           code: 'AUDIT_NOT_FOUND',
+        });
+      }
+
+      if (
+        isSyntheticIdentifier(audit.placeId) ||
+        (audit as Audit & { provenance?: string }).provenance === 'synthetic_demo'
+      ) {
+        return reply.code(403).send({
+          error: 'Synthetic demo records cannot be published as real AccessPulse audits.',
+          code: 'SYNTHETIC_AUDIT_FORBIDDEN',
         });
       }
 

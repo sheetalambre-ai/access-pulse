@@ -1,0 +1,98 @@
+{
+  "scenarioId": "syn_01_hospital_steps",
+  "provenance": "synthetic_demo",
+  "isSyntheticSimulation": true,
+  "buildingType": "hospital",
+  "buildingTypeLabel": "Hospital",
+  "fictionalPlaceTitle": "Simulated Clinic Wing A (Fictional)",
+  "intendedVisualConditions": "Morning daylight hospital entrance approached from interlocking-paver drop-off, with three grey granite concrete steps and no ramp or handrails.",
+  "durationSeconds": 60,
+  "videoFilename": "syn_01_hospital_steps_synthetic.mp4",
+  "videoUrl": "/media/synthetic/syn_01_hospital_steps_synthetic.mp4",
+  "thumbnailUrl": "/media/synthetic/thumbs/syn_01_hospital_steps_01.jpg",
+  "routeSummary": "Fictional walkthrough from an interlocking-paver drop-off driveway straight to a shaded portico entrance accessed exclusively by three concrete steps with no bypass ramp.",
+  "timestamps": [
+    {
+      "start": "00:00",
+      "end": "00:19",
+      "feature": "Drop-off & approach",
+      "description": "Flat interlocking-paver vehicle drop-off lane facing the unbranded entrance portico."
+    },
+    {
+      "start": "00:20",
+      "end": "00:39",
+      "feature": "Three concrete steps",
+      "description": "Three distinct grey granite risers lead up to the porch landing with no ramp on either side and no handrails."
+    },
+    {
+      "start": "00:40",
+      "end": "00:59",
+      "feature": "Glass double doorway",
+      "description": "Double tinted glass entrance doors framed in brushed aluminum on the raised landing."
+    }
+  ],
+  "positives": [],
+  "expectedObservations": [
+    {
+      "findingId": "syn_fnd_01_1",
+      "auditId": "syn_01_hospital_steps",
+      "type": "steps",
+      "start": "00:20",
+      "end": "00:39",
+      "startSeconds": 20,
+      "severity": 5,
+      "confidence": "high",
+      "description": "Three grey granite steps lead to the entrance porch with no bypass ramp visible on either side.",
+      "estimate": {
+        "quantity": "step_count",
+        "value": 3,
+        "basis": "Visual count of risers in mid-route view (synthetic simulation)",
+        "isMeasured": false
+      },
+      "alternativesSeen": [],
+      "framePath": "thumbs/syn_01_hospital_steps_02.jpg",
+      "frameUrl": "/media/synthetic/thumbs/syn_01_hospital_steps_02.jpg",
+      "contributorVerdict": "pending",
+      "provenance": "synthetic_demo"
+    },
+    {
+      "findingId": "syn_fnd_01_2",
+      "auditId": "syn_01_hospital_steps",
+      "type": "no_handrail",
+      "start": "00:22",
+      "end": "00:38",
+      "startSeconds": 22,
+      "severity": 4,
+      "confidence": "high",
+      "description": "No handrails are installed along either side of the three entrance steps.",
+      "alternativesSeen": [],
+      "framePath": "thumbs/syn_01_hospital_steps_02.jpg",
+      "frameUrl": "/media/synthetic/thumbs/syn_01_hospital_steps_02.jpg",
+      "contributorVerdict": "pending",
+      "provenance": "synthetic_demo"
+    }
+  ],
+  "unobservableProperties": [
+    "Exact step riser heights in centimetres",
+    "Exact doorway clear opening width and door-closer push force",
+    "Whether an alternative rear or ambulance-bay step-free entrance exists off-camera",
+    "Interior lobby floor level, lift availability, and accessible restroom presence"
+  ],
+  "matchCategories": [
+    "hospital",
+    "clinic",
+    "medical",
+    "healthcare",
+    "diagnostic"
+  ],
+  "matchKeywords": [
+    "hospital",
+    "clinic",
+    "steps",
+    "stairs",
+    "no ramp",
+    "wheelchair",
+    "opd"
+  ],
+  "disclaimer": "Synthetic AI-generated simulation video for software testing and model evaluation only. Not a recording of a real building and never published as a real accessibility audit."
+}

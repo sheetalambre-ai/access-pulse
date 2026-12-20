@@ -462,7 +462,12 @@ export function buildAskCompanionPayload(input: BuildCompanionInput): AskCompani
         unknownItems.push('Latest video audit is over 90 days old — physical conditions may have changed.');
       }
       if (unclearItems.length > 0) {
-        unknownItems.push(`Not visible in recorded video: ${unclearItems.slice(0, 3).join('; ')}.`);
+        for (const rawItem of unclearItems.slice(0, 3)) {
+          const cleaned = rawItem.trim().replace(/\.+$/, '');
+          if (cleaned) {
+            unknownItems.push(`Not visible in video: ${cleaned}.`);
+          }
+        }
       }
       if (!hasActivePulse) {
         unknownItems.push('No live community check-ins in the last 6 hours.');
@@ -485,18 +490,26 @@ export function buildAskCompanionPayload(input: BuildCompanionInput): AskCompani
       );
     }
 
-    // Add external Google Places flags explicitly labelled as external/unverified
+    // Add external Google Places flags explicitly labelled as external/unverified (consolidated into one crisp line)
     const opts = place.googleAccessibilityOptions ?? {};
+    const listedGoogleFeatures: string[] = [];
     if (opts.wheelchairAccessibleEntrance === true) {
-      knownFacts.push('External source (Google Places): lists a wheelchair-accessible entrance (unverified route).');
-    } else if (opts.wheelchairAccessibleEntrance === false) {
-      knownFacts.push('External source (Google Places): does not list a wheelchair-accessible entrance.');
+      listedGoogleFeatures.push('wheelchair-accessible entrance');
     }
     if (opts.wheelchairAccessibleParking === true) {
-      knownFacts.push('External source (Google Places): lists wheelchair-accessible parking.');
+      listedGoogleFeatures.push('accessible parking');
     }
     if (opts.wheelchairAccessibleRestroom === true) {
-      knownFacts.push('External source (Google Places): lists a wheelchair-accessible restroom.');
+      listedGoogleFeatures.push('accessible restroom');
+    }
+    if (listedGoogleFeatures.length > 0) {
+      knownFacts.push(
+        `Google Places (external · unverified route): lists ${listedGoogleFeatures.join(', ')}.`,
+      );
+    } else if (opts.wheelchairAccessibleEntrance === false) {
+      knownFacts.push(
+        'Google Places (external): does not list a wheelchair-accessible entrance.',
+      );
     }
     if (latestInfo?.openNow === true) {
       knownFacts.push('Google Places lists this venue as open right now.');
@@ -532,11 +545,13 @@ export function buildAskCompanionPayload(input: BuildCompanionInput): AskCompani
   const safetyDisclaimer =
     dataCoverage === 'verified'
       ? 'Verdict is calculated deterministically from human-reviewed route video. Always watch for temporary blockages on arrival.'
-      : dataCoverage === 'stale_verified'
-        ? 'Verified audit is older than 90 days. Confirm current conditions before departing.'
-        : dataCoverage === 'external_only'
-          ? 'Google Places accessibility data is treated as a verified baseline when no route video is uploaded yet, but there is no latest entrance video. An uploaded route video always overrides this if barriers exist.'
-          : 'Cannot confirm the entrance route is step-free or safe without verified video evidence. Missing Pulse reports do not prove the route is clear.';
+      : dataCoverage === 'incomplete_verified'
+        ? 'Entrance verdict is calculated deterministically from human-reviewed route video; some secondary details still need confirmation. Always watch for temporary blockages on arrival.'
+        : dataCoverage === 'stale_verified'
+          ? 'Verified audit is older than 90 days. Confirm current conditions before departing.'
+          : dataCoverage === 'external_only'
+            ? 'No verified entrance audit available. External Google Places metadata is shown for context only and cannot confirm that the entrance-to-drop-off route is accessible.'
+            : 'No verified entrance audit available. Cannot confirm the entrance route is step-free or safe without verified video evidence. Missing Pulse reports do not prove the route is clear.';
 
   // Build ordered contextual actions tailored to intent & coverage
   const suggestedActions: AskCompanionAction[] = [];

@@ -1,0 +1,96 @@
+{
+  "scenarioId": "syn_05_railway_uneven_ramp",
+  "provenance": "synthetic_demo",
+  "isSyntheticSimulation": true,
+  "buildingType": "railway_station",
+  "buildingTypeLabel": "Railway Station",
+  "fictionalPlaceTitle": "Simulated Suburban Rail Concourse (Fictional)",
+  "intendedVisualConditions": "Sandstone-and-concrete railway entrance approached from an auto drop-off bay up a wide access ramp with cracked, uneven, sunken slabs and one weathered pipe rail.",
+  "durationSeconds": 60,
+  "videoFilename": "syn_05_railway_uneven_ramp_synthetic.mp4",
+  "videoUrl": "/media/synthetic/syn_05_railway_uneven_ramp_synthetic.mp4",
+  "thumbnailUrl": "/media/synthetic/thumbs/syn_05_railway_uneven_ramp_01.jpg",
+  "routeSummary": "Fictional walkthrough from an auto-rickshaw lane up a wide concrete access ramp whose surface tiles are cracked and uneven before opening into the arched stone concourse entrance.",
+  "timestamps": [
+    {
+      "start": "00:00",
+      "end": "00:19",
+      "feature": "Auto drop-off lane",
+      "description": "Approach from the vehicle drop-off bay toward the sandstone station canopy."
+    },
+    {
+      "start": "00:20",
+      "end": "00:39",
+      "feature": "Ramp with uneven surface",
+      "description": "Concrete ramp displaying cracked, sunken tile patches, loose aggregate, and a single pipe rail."
+    },
+    {
+      "start": "00:40",
+      "end": "00:59",
+      "feature": "Arched concourse entry",
+      "description": "Wide open arched stone doorway leading into the station concourse."
+    }
+  ],
+  "positives": [
+    "ramp_present",
+    "wide_doorway"
+  ],
+  "expectedObservations": [
+    {
+      "findingId": "syn_fnd_05_1",
+      "auditId": "syn_05_railway_uneven_ramp",
+      "type": "surface_broken",
+      "start": "00:20",
+      "end": "00:39",
+      "startSeconds": 20,
+      "severity": 4,
+      "confidence": "high",
+      "description": "Access ramp surface shows cracked, sunken tiles and loose aggregate creating vibration and trip hazards.",
+      "alternativesSeen": [
+        "Single weathered pipe rail along one side of the ramp"
+      ],
+      "framePath": "thumbs/syn_05_railway_uneven_ramp_02.jpg",
+      "frameUrl": "/media/synthetic/thumbs/syn_05_railway_uneven_ramp_02.jpg",
+      "contributorVerdict": "pending",
+      "provenance": "synthetic_demo"
+    },
+    {
+      "findingId": "syn_fnd_05_2",
+      "auditId": "syn_05_railway_uneven_ramp",
+      "type": "no_handrail",
+      "start": "00:24",
+      "end": "00:38",
+      "startSeconds": 24,
+      "severity": 3,
+      "confidence": "medium",
+      "description": "Only one side of the ramp has a pipe rail; the opposite edge lacks a continuous dual-height handrail.",
+      "alternativesSeen": [],
+      "framePath": "thumbs/syn_05_railway_uneven_ramp_02.jpg",
+      "frameUrl": "/media/synthetic/thumbs/syn_05_railway_uneven_ramp_02.jpg",
+      "contributorVerdict": "pending",
+      "provenance": "synthetic_demo"
+    }
+  ],
+  "unobservableProperties": [
+    "Exact ramp gradient and maximum slab lip height difference",
+    "Platform gap width and lift functionality to distant platforms",
+    "Crowd density during rush-hour train arrivals"
+  ],
+  "matchCategories": [
+    "railway_station",
+    "railway",
+    "train",
+    "transit",
+    "station"
+  ],
+  "matchKeywords": [
+    "railway",
+    "train",
+    "station",
+    "platform",
+    "uneven",
+    "cracked",
+    "ramp"
+  ],
+  "disclaimer": "Synthetic AI-generated simulation video for software testing and model evaluation only. Not a recording of a real building and never published as a real accessibility audit."
+}

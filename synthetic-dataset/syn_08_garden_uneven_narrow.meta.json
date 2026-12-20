@@ -1,0 +1,99 @@
+{
+  "scenarioId": "syn_08_garden_uneven_narrow",
+  "provenance": "synthetic_demo",
+  "isSyntheticSimulation": true,
+  "buildingType": "garden",
+  "buildingTypeLabel": "Garden / Park",
+  "fictionalPlaceTitle": "Simulated Municipal Garden Gate (Fictional)",
+  "intendedVisualConditions": "Dappled morning sunlight at a wrought-iron park gateway leading onto a narrow winding flagstone path heaved by tree roots and pinched by brick planter borders.",
+  "durationSeconds": 60,
+  "videoFilename": "syn_08_garden_uneven_narrow_synthetic.mp4",
+  "videoUrl": "/media/synthetic/syn_08_garden_uneven_narrow_synthetic.mp4",
+  "thumbnailUrl": "/media/synthetic/thumbs/syn_08_garden_uneven_narrow_01.jpg",
+  "routeSummary": "Fictional walkthrough from the roadside curb through a wrought-iron garden gate along rough, uneven sandstone flagstones pinched by brick planters to an inner pavilion arch.",
+  "timestamps": [
+    {
+      "start": "00:00",
+      "end": "00:19",
+      "feature": "Wrought-iron park gate",
+      "description": "Roadside curb drop-off facing the open wrought-iron gateway and sandstone pillars."
+    },
+    {
+      "start": "00:20",
+      "end": "00:39",
+      "feature": "Uneven narrow path",
+      "description": "Shifted sandstone flagstones heaved by tree roots and narrowed by low brick planters."
+    },
+    {
+      "start": "00:40",
+      "end": "00:59",
+      "feature": "Inner pavilion arch",
+      "description": "Sandstone pavilion arch along the narrow flagstone walkway beside shrubs and stone benches."
+    }
+  ],
+  "positives": [
+    "level_entrance"
+  ],
+  "expectedObservations": [
+    {
+      "findingId": "syn_fnd_08_1",
+      "auditId": "syn_08_garden_uneven_narrow",
+      "type": "surface_broken",
+      "start": "00:20",
+      "end": "00:39",
+      "startSeconds": 20,
+      "severity": 4,
+      "confidence": "high",
+      "description": "Rough sandstone flagstones are cracked and lifted by tree roots along the main garden path.",
+      "alternativesSeen": [],
+      "framePath": "thumbs/syn_08_garden_uneven_narrow_02.jpg",
+      "frameUrl": "/media/synthetic/thumbs/syn_08_garden_uneven_narrow_02.jpg",
+      "contributorVerdict": "pending",
+      "provenance": "synthetic_demo"
+    },
+    {
+      "findingId": "syn_fnd_08_2",
+      "auditId": "syn_08_garden_uneven_narrow",
+      "type": "narrow_passage",
+      "start": "00:25",
+      "end": "00:54",
+      "startSeconds": 25,
+      "severity": 3,
+      "confidence": "medium",
+      "description": "Low brick planter borders and overhanging foliage pinch the clear walkway width.",
+      "estimate": {
+        "quantity": "width_cm",
+        "value": 82,
+        "basis": "Unverified visual estimate between brick planter borders (synthetic simulation)",
+        "isMeasured": false
+      },
+      "alternativesSeen": [],
+      "framePath": "thumbs/syn_08_garden_uneven_narrow_02.jpg",
+      "frameUrl": "/media/synthetic/thumbs/syn_08_garden_uneven_narrow_02.jpg",
+      "contributorVerdict": "pending",
+      "provenance": "synthetic_demo"
+    }
+  ],
+  "unobservableProperties": [
+    "Exact narrowest clear width between planters in centimetres",
+    "Surface traction after monsoon rain",
+    "Lighting adequacy after sunset"
+  ],
+  "matchCategories": [
+    "garden",
+    "park",
+    "outdoor",
+    "recreation",
+    "botanical"
+  ],
+  "matchKeywords": [
+    "garden",
+    "park",
+    "uneven",
+    "narrow",
+    "roots",
+    "flagstone",
+    "pathway"
+  ],
+  "disclaimer": "Synthetic AI-generated simulation video for software testing and model evaluation only. Not a recording of a real building and never published as a real accessibility audit."
+}

@@ -1,5 +1,5 @@
 interface LoadingSkeletonProps {
-  variant: 'place-list' | 'place-detail' | 'evidence' | 'report';
+  variant: 'place-list' | 'place-detail' | 'evidence' | 'report' | 'discover' | 'pulse' | 'assistance';
   label?: string;
 }
 
@@ -70,6 +70,35 @@ export function LoadingSkeleton({ variant, label = 'Loading…' }: LoadingSkelet
             ))}
           </div>
           <div className={`${pulse} h-44 w-full`} />
+        </div>
+      )}
+
+      {variant === 'discover' && (
+        <div className="grid grid-cols-1 gap-6 lg:grid-cols-12" aria-hidden="true">
+          <div className="space-y-4 lg:col-span-7">
+            {[0, 1, 2].map((i) => (
+              <div key={i} className={`${pulse} h-48 w-full border border-[var(--ap-border)]`} />
+            ))}
+          </div>
+          <div className="hidden lg:col-span-5 lg:block">
+            <div className={`${pulse} h-96 w-full border border-[var(--ap-border)]`} />
+          </div>
+        </div>
+      )}
+
+      {variant === 'pulse' && (
+        <div className="grid grid-cols-1 gap-4 md:grid-cols-2" aria-hidden="true">
+          {[0, 1, 2, 3].map((i) => (
+            <div key={i} className={`${pulse} h-36 w-full border border-[var(--ap-border)]`} />
+          ))}
+        </div>
+      )}
+
+      {variant === 'assistance' && (
+        <div className="space-y-3" aria-hidden="true">
+          {[0, 1, 2].map((i) => (
+            <div key={i} className={`${pulse} h-28 w-full border border-[var(--ap-border)]`} />
+          ))}
         </div>
       )}
     </div>

@@ -21,10 +21,12 @@ import { getAudit, publishAudit, reviewFinding } from '../lib/api';
 import { useAuth } from '../lib/auth-context';
 import { useI18n } from '../lib/i18n';
 import { useAnnouncer } from '../lib/live-region';
+import { playSuccessCue } from '../lib/sound-cues';
 import { BigButton } from '../components/BigButton';
 import { StatusCard } from '../components/StatusCard';
 import { LoadingSkeleton } from '../components/LoadingSkeleton';
 import { VideoProcessingProgress } from '../components/VideoProcessingProgress';
+import { AuditStageStepper } from '../components/AuditStageStepper';
 import {
   BARRIER_TYPE_LABELS,
   ESTIMATE_META,
@@ -284,6 +286,7 @@ export function ReviewPage() {
       const res = await publishAudit(audit.auditId);
       if (!mountedRef.current) return;
       setAudit(res.audit);
+      playSuccessCue();
       announce('Audit published. Evidence view and institution report are now live.');
     } catch (err) {
       if (!mountedRef.current) return;
@@ -361,11 +364,14 @@ export function ReviewPage() {
 
   if (audit.status === 'analyzing') {
     return (
-      <VideoProcessingProgress
-        phase="analyzing"
-        stage={progressStage}
-        auditId={audit.auditId}
-      />
+      <div className="space-y-5">
+        <AuditStageStepper activeStage={3} />
+        <VideoProcessingProgress
+          phase="analyzing"
+          stage={progressStage}
+          auditId={audit.auditId}
+        />
+      </div>
     );
   }
 
@@ -403,6 +409,8 @@ export function ReviewPage() {
             Audit Published
           </h1>
         </header>
+
+        <AuditStageStepper activeStage={5} />
 
         <section
           aria-label="Published confirmation"
@@ -512,6 +520,8 @@ export function ReviewPage() {
           </p>
         </div>
 
+        <AuditStageStepper activeStage={4} />
+
         {/* Sleek Progress Strip */}
         <div className="ap-card flex flex-col gap-3 p-4 sm:flex-row sm:items-center sm:justify-between">
           <div className="flex-1 space-y-1.5">
@@ -613,7 +623,7 @@ export function ReviewPage() {
               className="grid grid-cols-1 items-start gap-6 lg:grid-cols-12"
             >
               {/* Left: Cinema Evidence Frame */}
-              <div className="overflow-hidden rounded-3xl border border-[var(--ap-border-strong)] bg-[var(--ap-surface)] shadow-[var(--ap-shadow-md)] lg:col-span-7">
+              <div className="ap-img-zoom overflow-hidden rounded-3xl border border-[var(--ap-border-strong)] bg-[var(--ap-surface)] shadow-[var(--ap-shadow-md)] lg:col-span-7">
                 {currentFinding.frameUrl && !frameLoadFailed ? (
                   <img
                     src={currentFinding.frameUrl}
@@ -656,6 +666,40 @@ export function ReviewPage() {
               {/* Right: Metadata, Decision Controls & Publish */}
               <div className="space-y-5 lg:col-span-5">
                 <div className="ap-card space-y-4 p-5">
+                  <div
+                    className={`flex items-center gap-2 rounded-xl border px-3 py-2 text-xs font-bold ${
+                      currentFinding.contributorVerdict === 'pending'
+                        ? 'border-[var(--ap-primary)]/35 bg-[var(--ap-primary-soft)] text-[var(--ap-primary)]'
+                        : currentFinding.contributorVerdict === 'confirmed'
+                          ? 'border-[var(--ap-usable-border)]/50 bg-[var(--ap-usable-bg)] text-[var(--ap-usable-text)]'
+                          : currentFinding.contributorVerdict === 'edited'
+                            ? 'border-[var(--ap-help-border)]/50 bg-[var(--ap-help-bg)] text-[var(--ap-help-text)]'
+                            : 'border-[var(--ap-not-usable-border)]/50 bg-[var(--ap-not-usable-bg)] text-[var(--ap-not-usable-text)]'
+                    }`}
+                  >
+                    {currentFinding.contributorVerdict === 'pending' ? (
+                      <>
+                        <Sparkles className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                        <span>AI observation (Gemini) — awaiting human confirmation</span>
+                      </>
+                    ) : currentFinding.contributorVerdict === 'confirmed' ? (
+                      <>
+                        <CheckCircle2 className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                        <span>Human-confirmed finding</span>
+                      </>
+                    ) : currentFinding.contributorVerdict === 'edited' ? (
+                      <>
+                        <Edit3 className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                        <span>Human-edited finding</span>
+                      </>
+                    ) : (
+                      <>
+                        <X className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                        <span>Rejected by human reviewer</span>
+                      </>
+                    )}
+                  </div>
+
                   <div className="flex flex-wrap items-center gap-2">
                     <span className="rounded-full bg-[var(--ap-primary-soft)] px-3 py-0.5 text-xs font-bold tabular-nums text-[var(--ap-primary)]">
                       {currentFinding.start}–{currentFinding.end}

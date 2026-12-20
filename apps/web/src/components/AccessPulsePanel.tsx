@@ -14,6 +14,7 @@ import {
 import type { Entrance, LivePulseSummary, PulseStatus } from '@accesspulse/shared';
 import { submitEntrancePulse } from '../lib/api';
 import { useAnnouncer } from '../lib/live-region';
+import { playSuccessCue } from '../lib/sound-cues';
 
 export interface AccessPulsePanelProps {
   placeId: string;
@@ -158,6 +159,7 @@ export function AccessPulsePanel({
       const meta = PULSE_STATUS_META[selectedStatus];
       const msg = `Live update shared for ${entrance.label}: ${meta.summaryLabel}.`;
       setConfirmation(msg);
+      playSuccessCue();
       announce(msg);
     } catch (err) {
       const msg =

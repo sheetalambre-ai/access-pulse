@@ -18,6 +18,7 @@ import { voiceRoutes } from './routes/voice.js';
 import { profilesRoutes } from './routes/profiles.js';
 import { discoveryRoutes } from './routes/discovery.js';
 import { assistanceRoutes } from './routes/assistance.js';
+import { syntheticDemoRoutes } from './routes/synthetic-demo.js';
 
 export interface BuildServerOptions {
   dataDir?: string;
@@ -113,6 +114,33 @@ export async function buildServer(options: BuildServerOptions = {}): Promise<Fas
       prefix: '/media/videos/',
       acceptRanges: true,
       decorateReply: false,
+    });
+  }
+
+  // Serve strictly isolated synthetic demo walkthrough videos & thumbnails under /media/synthetic/
+  const serverDir = path.dirname(fileURLToPath(import.meta.url));
+  const syntheticCandidates = [
+    process.env.SYNTHETIC_DATASET_DIR ? path.resolve(process.env.SYNTHETIC_DATASET_DIR) : '',
+    path.resolve(serverDir, '..', '..', '..', 'synthetic-dataset'),
+    path.resolve(serverDir, '..', '..', '..', '..', 'synthetic-dataset'),
+    path.resolve(process.cwd(), 'synthetic-dataset'),
+    path.resolve(process.cwd(), '..', '..', 'synthetic-dataset'),
+  ].filter(Boolean);
+  const resolvedSyntheticDir =
+    syntheticCandidates.find((dir) => fs.existsSync(dir)) ?? syntheticCandidates[0]!;
+  if (fs.existsSync(resolvedSyntheticDir)) {
+    await app.register(fastifyStatic, {
+      root: resolvedSyntheticDir,
+      prefix: '/media/synthetic/',
+      acceptRanges: true,
+      decorateReply: false,
+      setHeaders: (res, filePath) => {
+        if (filePath.endsWith('.json')) {
+          res.header('Cache-Control', 'no-cache');
+        } else {
+          res.header('Cache-Control', 'public, max-age=86400');
+        }
+      },
     });
   }
 
@@ -217,6 +245,7 @@ export async function buildServer(options: BuildServerOptions = {}): Promise<Fas
   await app.register(profilesRoutes(storage, routeOpts));
   await app.register(discoveryRoutes(storage));
   await app.register(assistanceRoutes(storage, routeOpts));
+  await app.register(syntheticDemoRoutes({ datasetDir: resolvedSyntheticDir }));
 
   // In production single-container Cloud Run build, serve compiled PWA from apps/web/dist
   if (fs.existsSync(env.WEB_DIST_DIR)) {

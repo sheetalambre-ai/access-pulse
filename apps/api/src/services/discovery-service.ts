@@ -567,8 +567,8 @@ function evaluateAttributeFromSources(
     }
   }
 
-  // Google Places accessibility attributes (treated as verified baseline unless an uploaded
-  // AccessPulse route video or active blocked community Pulse says otherwise).
+  // Google Places accessibility attributes (external metadata only — never treated as
+  // independently verified route accessibility without an AccessPulse route video).
   // Unlisted attributes (e.g. lift, tactile paving, lighting, doorway width) strictly remain 'unknown'.
   const mapGoogleBool = (val: boolean | undefined, labelText: string): AttributeEvaluation | null => {
     if (val === true) {
@@ -578,11 +578,11 @@ function evaluateAttributeFromSources(
         required,
         state: hasActiveBlockedPulse ? 'conflicting_or_outdated' : 'confirmed_present',
         sourceType: 'google_places',
-        sourceName: 'Google Places (verified baseline)',
+        sourceName: 'Google Places (external metadata)',
         retrievedAt,
         explanation: hasActiveBlockedPulse
-          ? `Google Places suggests ${labelText}, but a recent community Pulse reports a temporary barrier.`
-          : `Google Places suggests ${labelText} (treated as verified baseline), but there is no latest entrance video yet.`,
+          ? `Google Places lists ${labelText}, but a recent community Pulse reports a temporary barrier.`
+          : `Google Places lists ${labelText} (external metadata only — no verified entrance audit available yet).`,
       };
     }
     if (val === false) {
@@ -592,9 +592,9 @@ function evaluateAttributeFromSources(
         required,
         state: 'confirmed_absent',
         sourceType: 'google_places',
-        sourceName: 'Google Places (verified baseline)',
+        sourceName: 'Google Places (external metadata)',
         retrievedAt,
-        explanation: `Google Places suggests no ${labelText}, and there is no latest entrance video yet.`,
+        explanation: `Google Places indicates no ${labelText} (external metadata only — no verified entrance audit available yet).`,
       };
     }
     return null;
@@ -801,13 +801,14 @@ export function evaluatePlaceForDiscovery(input: {
     reqPresent.length === requiredEvals.length &&
     reqConflicting.length === 0
   ) {
-    classification = 'confirmed_match';
-    explanation = `Google Places suggests ${reqPresent.map((a) => a.label.toLowerCase()).join(', ')} (treated as verified baseline), but there is no latest entrance video yet.`;
+    // External Google Places metadata alone must NEVER classify a place as 'confirmed_match'.
+    classification = 'partial_match';
+    explanation = `No verified entrance audit available. Google Places lists ${reqPresent.map((a) => a.label.toLowerCase()).join(', ')} (external metadata only — route not independently verified).`;
   } else if (reqPresent.length > 0 || reqConflicting.length > 0 || bestVerdict?.status === 'usable_with_help') {
     classification = 'partial_match';
     const hasOnlyGoogle = reqVerifiedPresent.length === 0;
     if (hasOnlyGoogle) {
-      explanation = `Google Places suggests ${reqPresent.map((a) => a.label.toLowerCase()).join(', ') || 'limited access info'}, but there is no latest entrance video yet (${reqUnknown.length} requirement(s) unknown).`;
+      explanation = `No verified entrance audit available. Google Places lists ${reqPresent.map((a) => a.label.toLowerCase()).join(', ') || 'limited access info'} (external metadata only; ${reqUnknown.length} requirement(s) unknown).`;
     } else {
       explanation = `${reqPresent.length}/${requiredEvals.length} required feature(s) supported; ${reqUnknown.length} unknown and ${reqConflicting.length} need caution.`;
     }

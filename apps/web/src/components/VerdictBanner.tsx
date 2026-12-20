@@ -60,13 +60,13 @@ export function VerdictBanner({ verdict, title, compact = false }: VerdictBanner
         borderColor: cfg.border,
         color: cfg.text,
       }}
-      className={`rounded-3xl border transition-colors ${compact ? 'p-4' : 'p-6 shadow-xs'}`}
+      className={`border transition-colors ${compact ? 'rounded-2xl px-4 py-3.5' : 'rounded-3xl p-6 shadow-xs'}`}
     >
-      <div className="flex items-start gap-4">
+      <div className={`flex items-start ${compact ? 'gap-3.5' : 'gap-4'}`}>
         <span
           style={{ backgroundColor: 'var(--ap-surface)', borderColor: cfg.border }}
           className={`flex shrink-0 items-center justify-center rounded-2xl border shadow-2xs ${
-            compact ? 'h-10 w-10' : 'h-12 w-12'
+            compact ? 'mt-0.5 h-10 w-10' : 'h-12 w-12'
           }`}
           aria-hidden="true"
         >
@@ -77,18 +77,18 @@ export function VerdictBanner({ verdict, title, compact = false }: VerdictBanner
           {title && (
             <p className="text-xs font-semibold uppercase tracking-wider opacity-85">{title}</p>
           )}
-          <div className="mt-0.5 flex flex-wrap items-center gap-2.5">
+          <div className={`${title ? 'mt-0.5' : ''} flex flex-wrap items-center gap-2`}>
             <p
               className={
                 compact
-                  ? 'text-lg font-bold leading-snug tracking-tight'
+                  ? 'text-lg font-extrabold leading-tight tracking-tight'
                   : 'text-2xl sm:text-3xl font-extrabold leading-tight tracking-tight'
               }
             >
               {statusLabel}
             </p>
             {(verdict.daysSinceChecked !== null || verdict.isStale) && (
-              <span className="inline-flex items-center gap-1.5 rounded-full border border-current/20 bg-[var(--ap-surface)]/80 px-3 py-1 text-xs font-semibold">
+              <span className="inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full border border-current/20 bg-[var(--ap-surface)]/85 px-2.5 py-0.5 text-xs font-semibold">
                 <Clock className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
                 {verdict.isStale ? (
                   <span>{t('staleWarning')}</span>
@@ -100,7 +100,7 @@ export function VerdictBanner({ verdict, title, compact = false }: VerdictBanner
               </span>
             )}
           </div>
-          <p className={`mt-1.5 leading-relaxed ${compact ? 'text-sm font-medium' : 'text-base font-medium'}`}>
+          <p className={`${compact ? 'mt-1 text-sm' : 'mt-1.5 text-base'} font-medium leading-relaxed`}>
             {verdict.oneLineReason}
           </p>
         </div>

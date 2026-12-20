@@ -69,7 +69,7 @@ const COVERAGE_META: Record<
     text: 'var(--ap-help-text)',
   },
   external_only: {
-    label: 'Google Places verified · No latest video yet',
+    label: 'No verified entrance audit available · External info only',
     bg: 'var(--ap-primary-soft)',
     border: 'var(--ap-primary-border)',
     text: 'var(--ap-primary)',
@@ -88,6 +88,31 @@ const PULSE_CHOICES: ReadonlyArray<{ status: PulseStatus; label: string }> = [
   { status: 'hazard_new', label: 'New hazard' },
   { status: 'lift_out', label: 'Lift out' },
 ];
+
+/**
+ * Defensively splits any semicolon-joined legacy items and normalizes double punctuation
+ * (e.g. `".; "` or `".."`) so every bullet renders cleanly and scannably.
+ */
+function cleanBulletItems(items: string[]): string[] {
+  const out: string[] = [];
+  for (const raw of items) {
+    const trimmed = raw.trim();
+    if (!trimmed) continue;
+    const prefixMatch = /^(Not visible in (?:recorded )?video:\s*)(.+)$/i.exec(trimmed);
+    if (prefixMatch && prefixMatch[2]!.includes(';')) {
+      const parts = prefixMatch[2]!
+        .split(/\s*;\s*/)
+        .map((p) => p.trim().replace(/\.+$/, ''))
+        .filter(Boolean);
+      for (const part of parts) {
+        out.push(`Not visible in video: ${part}.`);
+      }
+      continue;
+    }
+    out.push(trimmed.replace(/\.{2,}$/g, '.').replace(/\.\s*;/g, ';'));
+  }
+  return out;
+}
 
 const DRIVER_LANGS: ReadonlyArray<{ code: LanguageCode; label: string }> = [
   { code: 'en', label: 'English' },
@@ -258,77 +283,78 @@ export function AskCompanionCard({
 
   const driverText = companion.driverBrief?.[driverLang] ?? '';
   const allQuestionsText = companion.facilityQuestions.map((q, i) => `${i + 1}. ${q.question}`).join('\n');
+  const cleanedKnownFacts = useMemo(() => cleanBulletItems(companion.knownFacts), [companion.knownFacts]);
+  const cleanedUnknownItems = useMemo(() => cleanBulletItems(companion.unknownItems), [companion.unknownItems]);
 
   return (
     <section
       data-testid="ask-companion-card"
       aria-label="Actionable mobility guidance"
-      className="ap-card ap-animate-fade-up space-y-4 border-[var(--ap-primary-border)]/70 p-4 text-left sm:p-5"
+      className="ap-card ap-animate-fade-up space-y-4 border-[var(--ap-primary-border)]/70 p-4 text-left sm:p-6"
     >
-      {/* Compact Place Summary Header */}
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
-        <div className="min-w-0 space-y-1">
-          <div className="flex flex-wrap items-center gap-2">
-            <span
-              data-testid="companion-coverage-badge"
-              className="inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-xs font-bold"
-              style={{
-                backgroundColor: coverage.bg,
-                borderColor: coverage.border,
-                color: coverage.text,
-              }}
-            >
-              {hasVerifiedVideo ? (
-                <ShieldCheck className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-              ) : (
-                <Info className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-              )}
-              <span>{coverage.label}</span>
-            </span>
-            <span className="rounded-full bg-[var(--ap-surface-muted)] px-2.5 py-0.5 text-xs font-semibold text-[var(--ap-text-muted)]">
-              {profileLabel}
-            </span>
-          </div>
-
-          {companion.place ? (
-            <>
-              <h3 className="text-lg font-extrabold leading-snug text-[var(--ap-text)]">
-                {companion.place.name}
-              </h3>
-              {companion.place.formattedAddress && (
-                <p className="text-xs text-[var(--ap-text-muted)] sm:text-sm">
-                  {companion.place.formattedAddress}
-                </p>
-              )}
-            </>
-          ) : (
-            <h3 className="text-base font-extrabold leading-snug text-[var(--ap-text)] sm:text-lg">
-              Plan ahead for “{companion.detectedDestinationQuery || 'your destination'}”
-            </h3>
-          )}
+      {/* Clean Full-Width Place Summary Header */}
+      <div className="space-y-2">
+        <div className="flex flex-wrap items-center gap-2">
+          <span
+            data-testid="companion-coverage-badge"
+            className="inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-xs font-bold"
+            style={{
+              backgroundColor: coverage.bg,
+              borderColor: coverage.border,
+              color: coverage.text,
+            }}
+          >
+            {hasVerifiedVideo ? (
+              <ShieldCheck className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+            ) : (
+              <Info className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+            )}
+            <span>{coverage.label}</span>
+          </span>
+          <span className="rounded-full bg-[var(--ap-surface-muted)] px-2.5 py-0.5 text-xs font-semibold text-[var(--ap-text-muted)]">
+            {profileLabel}
+          </span>
         </div>
 
-        {companion.overallVerdict && (
-          <div className="shrink-0 sm:max-w-[240px]">
-            <VerdictBanner verdict={companion.overallVerdict} compact />
+        {companion.place ? (
+          <div className="space-y-0.5">
+            <h3 className="text-xl font-extrabold leading-snug tracking-tight text-[var(--ap-text)]">
+              {companion.place.name}
+            </h3>
+            {companion.place.formattedAddress && (
+              <p className="flex items-center gap-1.5 text-xs text-[var(--ap-text-muted)] sm:text-sm">
+                <MapPin className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                <span>{companion.place.formattedAddress}</span>
+              </p>
+            )}
           </div>
+        ) : (
+          <h3 className="text-base font-extrabold leading-snug text-[var(--ap-text)] sm:text-lg">
+            Plan ahead for “{companion.detectedDestinationQuery || 'your destination'}”
+          </h3>
         )}
       </div>
 
+      {/* Full-Width Horizontal Verdict Strip (never cramped) */}
+      {companion.overallVerdict && (
+        <VerdictBanner verdict={companion.overallVerdict} compact />
+      )}
+
       {/* Known vs Needs Confirmation */}
-      <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
-        <div className="rounded-2xl border border-[var(--ap-border)] bg-[var(--ap-surface-muted)]/45 p-3.5">
-          <p className="mb-1.5 inline-flex items-center gap-1.5 text-xs font-extrabold uppercase tracking-wider text-[var(--ap-primary)]">
-            <CheckCircle2 className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+      <div className="grid grid-cols-1 gap-3.5 md:grid-cols-2">
+        <div className="rounded-2xl border border-[var(--ap-border)] bg-[var(--ap-surface-muted)]/45 p-4 sm:p-5">
+          <p className="mb-2.5 inline-flex items-center gap-1.5 text-xs font-extrabold uppercase tracking-wider text-[var(--ap-primary)]">
+            <CheckCircle2 className="h-4 w-4 shrink-0" aria-hidden="true" />
             <span>What is known</span>
           </p>
-          {companion.knownFacts.length > 0 ? (
-            <ul className="space-y-1.5 text-xs leading-relaxed text-[var(--ap-text)] sm:text-sm">
-              {companion.knownFacts.map((fact) => (
-                <li key={fact} className="flex gap-2">
-                  <span aria-hidden="true" className="text-[var(--ap-primary)]">
-                    •
-                  </span>
+          {cleanedKnownFacts.length > 0 ? (
+            <ul className="space-y-2.5 text-xs leading-relaxed text-[var(--ap-text)] sm:text-sm">
+              {cleanedKnownFacts.map((fact) => (
+                <li key={fact} className="flex items-start gap-2.5">
+                  <span
+                    aria-hidden="true"
+                    className="mt-2 h-1.5 w-1.5 shrink-0 rounded-full bg-[var(--ap-primary)]"
+                  />
                   <span>{fact}</span>
                 </li>
               ))}
@@ -340,17 +366,18 @@ export function AskCompanionCard({
           )}
         </div>
 
-        <div className="rounded-2xl border border-[var(--ap-help-border)]/50 bg-[var(--ap-help-bg)]/60 p-3.5">
-          <p className="mb-1.5 inline-flex items-center gap-1.5 text-xs font-extrabold uppercase tracking-wider text-[var(--ap-help-text)]">
-            <AlertTriangle className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+        <div className="rounded-2xl border border-[var(--ap-help-border)]/50 bg-[var(--ap-help-bg)]/60 p-4 sm:p-5">
+          <p className="mb-2.5 inline-flex items-center gap-1.5 text-xs font-extrabold uppercase tracking-wider text-[var(--ap-help-text)]">
+            <AlertTriangle className="h-4 w-4 shrink-0" aria-hidden="true" />
             <span>Still needs confirmation</span>
           </p>
-          <ul className="space-y-1.5 text-xs leading-relaxed text-[var(--ap-text)] sm:text-sm">
-            {companion.unknownItems.map((item) => (
-              <li key={item} className="flex gap-2">
-                <span aria-hidden="true" className="font-bold text-[var(--ap-help-text)]">
-                  !
-                </span>
+          <ul className="space-y-2.5 text-xs leading-relaxed text-[var(--ap-text)] sm:text-sm">
+            {cleanedUnknownItems.map((item) => (
+              <li key={item} className="flex items-start gap-2.5">
+                <span
+                  aria-hidden="true"
+                  className="mt-2 h-1.5 w-1.5 shrink-0 rounded-full bg-[var(--ap-help-border)]"
+                />
                 <span>{item}</span>
               </li>
             ))}
@@ -361,7 +388,7 @@ export function AskCompanionCard({
       {/* Explicit Deterministic Safety Banner */}
       <p
         data-testid="companion-safety-disclaimer"
-        className="flex items-start gap-2 rounded-2xl border border-[var(--ap-border-strong)]/40 bg-[var(--ap-surface-muted)]/35 px-3.5 py-2.5 text-xs font-medium leading-relaxed text-[var(--ap-text-secondary)]"
+        className="flex items-start gap-2.5 rounded-2xl border border-[var(--ap-border)] bg-[var(--ap-bg-subtle)] px-4 py-3 text-xs font-medium leading-relaxed text-[var(--ap-text-secondary)]"
       >
         <ShieldAlert className="mt-0.5 h-4 w-4 shrink-0 text-[var(--ap-primary)]" aria-hidden="true" />
         <span>{companion.safetyDisclaimer}</span>

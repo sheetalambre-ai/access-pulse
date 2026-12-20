@@ -25,6 +25,7 @@ import { useAnnouncer } from '../lib/live-region';
 import { BigButton } from '../components/BigButton';
 import { StatusCard } from '../components/StatusCard';
 import { LoadingSkeleton } from '../components/LoadingSkeleton';
+import { AuditStageStepper } from '../components/AuditStageStepper';
 import {
   REMEDIATION_STATUS_META,
   RemediationTracker,
@@ -292,6 +293,10 @@ export function ReportPage() {
           display: none;
         }
       `}</style>
+
+      <div className="no-print">
+        <AuditStageStepper activeStage={5} compact />
+      </div>
 
       {/* Top Navigation & Share Toolbar */}
       <div className="no-print flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">

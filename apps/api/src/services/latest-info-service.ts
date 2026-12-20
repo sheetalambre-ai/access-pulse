@@ -261,6 +261,7 @@ export function buildLatestAvailableInformation(
     items.push({
       id: `audit_${topCard.auditId ?? topCard.entrance.entranceId}`,
       sourceType: 'verified_audit',
+      provenanceClass: 'VERIFIED_ACCESSPULSE_AUDIT',
       sourceName: 'AccessPulse Verified Audit',
       summary: `${topCard.entrance.label}: ${topCard.verdict.oneLineReason}`,
       ...(observedAt ? { observedAt } : {}),
@@ -297,6 +298,7 @@ export function buildLatestAvailableInformation(
     items.push({
       id: `pulse_${newestPulse.pulseId}`,
       sourceType: 'community_pulse',
+      provenanceClass: 'COMMUNITY_REPORT',
       sourceName: 'AccessPulse Community Pulse',
       summary: `${pulseLabel(newestPulse.status)}${newestPulse.note ? ` — "${newestPulse.note}"` : ''}`,
       ...(activePulses.length > 1 ? { details: [`${activePulses.length} active check-ins in the last 6 hours.`] } : {}),
@@ -320,6 +322,7 @@ export function buildLatestAvailableInformation(
     items.push({
       id: `pulse_summary_${input.place.placeId}`,
       sourceType: 'community_pulse',
+      provenanceClass: 'COMMUNITY_REPORT',
       sourceName: 'AccessPulse Community Pulse',
       summary: `${pulseLabel(input.livePulse.consensusStatus)}${input.livePulse.latestNote ? ` — "${input.livePulse.latestNote}"` : ''}`,
       ...(input.livePulse.latestReportedAt ? { reportedAt: input.livePulse.latestReportedAt } : {}),
@@ -379,34 +382,24 @@ export function buildLatestAvailableInformation(
   if (hasGoogleAccessFlags || googleDetails.length > 0) {
     const primarySummary =
       opts.wheelchairAccessibleEntrance === true
-        ? googleConflictsWithVerified || hasVerifiedAudit
-          ? 'Google Places lists a wheelchair-accessible entrance.'
-          : 'Google Places suggests a wheelchair-accessible entrance (treated as verified unless an uploaded route video says otherwise), but there is no latest entrance video yet.'
+        ? 'Google Places lists a wheelchair-accessible entrance (external metadata only — entrance-to-drop-off route is not independently verified).'
         : opts.wheelchairAccessibleEntrance === false
-          ? hasVerifiedAudit
-            ? 'Google Places does not list a wheelchair-accessible entrance.'
-            : 'Google Places suggests no wheelchair-accessible entrance, and there is no latest entrance video yet.'
+          ? 'Google Places does not list a wheelchair-accessible entrance (external metadata only — not independently verified).'
           : hasGoogleAccessFlags
-            ? hasVerifiedAudit
-              ? 'Google Places lists partial accessibility attributes.'
-              : 'Google Places suggests partial accessibility attributes (treated as verified baseline), but there is no latest entrance video yet.'
+            ? 'Google Places lists partial accessibility attributes (external metadata only — route not independently verified).'
             : 'Google Places returned general venue metadata with no accessibility attributes.';
 
     items.push({
       id: `google_${input.place.placeId}`,
       sourceType: 'google_places',
+      provenanceClass: hasGoogleAccessFlags ? 'GOOGLE_PLACES_INFORMATION' : 'UNKNOWN',
       sourceName: 'Google Places API (New)',
       summary: primarySummary,
       ...(googleDetails.length > 0 ? { details: googleDetails } : {}),
       // Never fabricate observedAt / publishedAt for Google Places
       retrievedAt: supp?.retrievedAt ?? retrievedAt,
-      confidence: hasGoogleAccessFlags && !googleConflictsWithVerified ? 'medium' : 'low',
-      verificationStatus:
-        googleConflictsWithVerified
-          ? 'external_unverified'
-          : hasGoogleAccessFlags
-            ? 'verified'
-            : 'unknown',
+      confidence: 'low',
+      verificationStatus: hasGoogleAccessFlags ? 'external_unverified' : 'unknown',
       freshnessLabel: hasGoogleAccessFlags ? 'retrieved_now' : 'unavailable',
       ...(supp?.googleMapsUri && isSafeHttpUrl(supp.googleMapsUri)
         ? { sourceUrl: supp.googleMapsUri }
@@ -417,7 +410,10 @@ export function buildLatestAvailableInformation(
 
   // Layer 4: Optional Gemini Google Search grounded public web context
   if (input.publicWebItem) {
-    items.push(input.publicWebItem);
+    items.push({
+      ...input.publicWebItem,
+      provenanceClass: input.publicWebItem.provenanceClass ?? 'UNKNOWN',
+    });
   }
 
   // Drop-off fallback: verified entrance dropOffPoint > Google navigationPoints > Google entrances
@@ -462,19 +458,13 @@ export function buildLatestAvailableInformation(
   // Headline & safety notice
   const headline = hasVerifiedAudit
     ? 'Verified entrance-level audit available.'
-    : hasRecentPulse
-      ? 'Recent community update available — no verified route video yet.'
-      : hasGoogleAccessFlags
-        ? 'Verified via Google Places — no latest entrance video yet.'
-        : 'No verified entrance audit is available yet.';
+    : 'No verified entrance audit available';
 
   const safetyNotice = hasVerifiedAudit
     ? hasRecentPulse
       ? 'Showing verified route audit alongside live 6-hour community updates.'
       : 'No recent community updates are available. Showing verified route audit.'
-    : !hasRecentPulse && hasGoogleAccessFlags
-      ? 'Google Places suggests accessibility support (treated as verified baseline), but there is no latest entrance video yet. An uploaded route video will override this if barriers exist.'
-      : 'The entrance-to-drop-off route has not been independently verified.';
+    : 'No verified entrance audit available. External attributes and missing Pulse reports cannot confirm that the full drop-off-to-door route is accessible.';
 
   const freshnessSummary = hasRecentPulse
     ? 'Recently reported'

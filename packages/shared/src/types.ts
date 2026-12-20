@@ -310,6 +310,17 @@ export const INFORMATION_SOURCE_TYPES = [
 ] as const;
 export type InformationSourceType = (typeof INFORMATION_SOURCE_TYPES)[number];
 
+export const EVIDENCE_PROVENANCE_CLASSES = [
+  'VERIFIED_ACCESSPULSE_AUDIT',
+  'GOOGLE_PLACES_INFORMATION',
+  'STREET_VIEW_IMAGERY',
+  'EXTERNAL_YOUTUBE_VIDEO',
+  'COMMUNITY_REPORT',
+  'SYNTHETIC_DEMO',
+  'UNKNOWN',
+] as const;
+export type EvidenceProvenanceClass = (typeof EVIDENCE_PROVENANCE_CLASSES)[number];
+
 export const VERIFICATION_STATUSES = [
   'verified',
   'community_reported',
@@ -350,6 +361,7 @@ export interface GooglePlaceSupplement {
 export interface ProvenanceInformationItem {
   id: string;
   sourceType: InformationSourceType;
+  provenanceClass?: EvidenceProvenanceClass;
   sourceName: string;
   summary: string;
   details?: string[];
@@ -596,6 +608,7 @@ export interface VisualEvidenceAttribution {
 
 export interface VisualEvidenceProvenance {
   sourceType: VisualEvidenceSourceType;
+  provenanceClass?: EvidenceProvenanceClass;
   sourceName: string;
   sourceUrl?: string;
   externalId?: string;
@@ -640,7 +653,25 @@ export interface PublicVideoReference {
   watchUrl: string;
   thumbnailUrl?: string;
   publishedAt?: string;
+  descriptionSnippet?: string;
+  relevanceTier?: 'entrance_focused' | 'general_tour';
+  relevanceScore?: number;
+  relevanceReason?: string;
+  isOutdated?: boolean;
+  ageMonths?: number | null;
   provenance: VisualEvidenceProvenance;
+}
+
+export interface VisualDiscoveryPlacesInfo {
+  provenanceClass: 'GOOGLE_PLACES_INFORMATION' | 'UNKNOWN';
+  accessibilityOptions: GoogleAccessibilityOptions;
+  businessStatus?: string;
+  openNow?: boolean;
+  entranceCount: number;
+  navigationPointCount: number;
+  googleMapsUri?: string;
+  retrievedAt: string;
+  limitations: string[];
 }
 
 export interface VisualAccessDiscoveryResponse {
@@ -649,6 +680,7 @@ export interface VisualAccessDiscoveryResponse {
   hasVerifiedAudit: boolean;
   retrievedAt: string;
   safetyDisclaimer: string;
+  placesInfo?: VisualDiscoveryPlacesInfo;
   streetView: {
     status: VisualDiscoveryStatus;
     note: string;
@@ -663,6 +695,7 @@ export interface VisualAccessDiscoveryResponse {
   publicVideos: {
     status: VisualDiscoveryStatus;
     note: string;
+    filteredOutCount?: number;
     items: PublicVideoReference[];
   };
   cameraAssist: {
@@ -861,4 +894,64 @@ export interface AssistanceRequest {
   updatedAt: string;
   expiresAt: string;
   history: AssistanceRequestHistoryEntry[];
+}
+
+/* =====================================================================
+ * Synthetic Demo Library (STRICTLY ISOLATED — NEVER REAL AUDITS)
+ * ===================================================================== */
+
+export const SYNTHETIC_BUILDING_TYPES = [
+  'hospital',
+  'mall',
+  'public_office',
+  'railway_station',
+  'metro_station',
+  'college',
+  'garden',
+  'temple',
+  'shopping_complex',
+  'public_building',
+] as const;
+export type SyntheticBuildingType = (typeof SYNTHETIC_BUILDING_TYPES)[number];
+
+export interface SyntheticTimestampMarker {
+  start: string;
+  end: string;
+  feature: string;
+  description: string;
+}
+
+export interface SyntheticObservation extends Finding {
+  provenance: 'synthetic_demo';
+  frameUrl: string;
+}
+
+export interface SyntheticDemoMetadata {
+  scenarioId: string;
+  provenance: 'synthetic_demo';
+  isSyntheticSimulation: true;
+  buildingType: SyntheticBuildingType;
+  buildingTypeLabel: string;
+  fictionalPlaceTitle: string;
+  intendedVisualConditions: string;
+  durationSeconds: number;
+  videoFilename: string;
+  videoUrl: string;
+  thumbnailUrl: string;
+  routeSummary: string;
+  timestamps: SyntheticTimestampMarker[];
+  expectedObservations: SyntheticObservation[];
+  positives: PositiveType[];
+  unobservableProperties: string[];
+  matchCategories: string[];
+  matchKeywords: string[];
+}
+
+export interface SyntheticDemoEvaluationResponse {
+  scenario: SyntheticDemoMetadata;
+  profile: MobilityProfile;
+  observations: SyntheticObservation[];
+  verdict: VerdictResult;
+  provenance: 'synthetic_demo';
+  canPublishToRealAudits: false;
 }

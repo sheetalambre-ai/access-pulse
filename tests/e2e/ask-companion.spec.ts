@@ -185,7 +185,9 @@ test.describe('Actionable Ask Mobility Companion UI', () => {
 
     const card = page.getByTestId('ask-companion-card');
     await expect(card).toBeVisible();
-    await expect(page.getByTestId('companion-coverage-badge')).toContainText(/External info only/i);
+    await expect(page.getByTestId('companion-coverage-badge')).toContainText(
+      /No verified entrance audit available|External info only/i,
+    );
     await expect(page.getByTestId('companion-safety-disclaimer')).toContainText(/Cannot confirm/i);
     await expect(card).toContainText(/Contribute a 60s route video \(optional\)/i);
 

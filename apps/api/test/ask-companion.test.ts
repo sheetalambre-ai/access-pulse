@@ -191,9 +191,9 @@ describe('Ask Mobility Companion', () => {
     expect(c.intent).toBe('travel_planning');
     expect(c.effectiveProfilePreset).toBe('manual_wheelchair');
     expect(c.dataCoverage).toBe('external_only');
-    // Google Places lists wheelchair entrance & no route video uploaded yet -> treated as verified baseline
-    expect(c.overallVerdict?.status).toBe('usable');
-    expect(c.overallVerdict?.oneLineReason).toContain('no latest entrance video yet');
+    // External Google Places metadata alone must NEVER return a positive accessibility verdict
+    expect(c.overallVerdict?.status).toBe('unknown');
+    expect(c.overallVerdict?.oneLineReason).toContain('No verified entrance audit available');
 
     // Possible entrance & drop-off pins surfaced as unverified
     expect(c.possiblePoints.some((p) => p.kind === 'google_entrance' && !p.verified)).toBe(true);
@@ -208,7 +208,7 @@ describe('Ask Mobility Companion', () => {
     // Helpful non-dead-end conversational text: confirms Google Places first, then says no latest entrance video yet
     expect(res.answerText).toContain('I found Magarpatta Dawakhana');
     expect(res.answerText).toContain('Google Places');
-    expect(res.answerText).toContain('no latest entrance video yet');
+    expect(res.answerText).toContain('No verified entrance audit available');
     expect(res.answerText.toLowerCase()).not.toContain('ask a volunteer to film');
 
     // Optional video action only
@@ -439,9 +439,9 @@ describe('Ask Mobility Companion', () => {
       },
     );
 
-    expect(res.companion?.overallVerdict?.status).toBe('not_usable');
+    expect(res.companion?.overallVerdict?.status).toBe('unknown');
     expect(res.answerText).toContain('Steps Only Clinic');
     expect(res.answerText).toContain('Google Places');
-    expect(res.answerText).toContain('no latest entrance video yet');
+    expect(res.answerText).toContain('No verified entrance audit available');
   });
 });

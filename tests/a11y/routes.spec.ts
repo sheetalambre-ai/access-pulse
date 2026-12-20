@@ -8,6 +8,11 @@ interface RouteCheck {
 
 const ROUTES: RouteCheck[] = [
   { name: 'Home Ask', path: '/' },
+  { name: 'Discover', path: '/discover' },
+  { name: 'Accessibility Map', path: '/map' },
+  { name: 'Live Pulse', path: '/pulse' },
+  { name: 'Assistance & Requests', path: '/assistance' },
+  { name: 'Synthetic Demo Library', path: '/demos' },
   { name: 'Onboarding', path: '/onboarding' },
   { name: 'Place Detail (Ruby Hall)', path: '/places/place_ruby_hall_pune' },
   { name: 'Evidence View (Main Gate)', path: '/evidence/ent_ruby_main' },

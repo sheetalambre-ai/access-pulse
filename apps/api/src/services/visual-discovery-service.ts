@@ -1,10 +1,12 @@
 import type {
   GeoPoint,
+  GooglePlaceSupplement,
   Place,
   PlacePhotoReference,
   PublicVideoReference,
   StreetViewPointCheck,
   VisualAccessDiscoveryResponse,
+  VisualDiscoveryPlacesInfo,
   VisualDiscoveryStatus,
   VisualEvidenceAttribution,
 } from '@accesspulse/shared';
@@ -16,6 +18,7 @@ import {
 } from './places-service.js';
 
 export const STREET_VIEW_OUTDATED_MONTHS = 24;
+export const YOUTUBE_OUTDATED_MONTHS = 36;
 export const YOUTUBE_VIDEO_ID_REGEX = /^[A-Za-z0-9_-]{11}$/;
 
 const STREET_VIEW_METADATA_URL = 'https://maps.googleapis.com/maps/api/streetview/metadata';
@@ -133,6 +136,7 @@ export async function discoverStreetViewMetadata(
         status: 'api_not_enabled',
         provenance: {
           sourceType: 'google_street_view',
+          provenanceClass: 'STREET_VIEW_IMAGERY',
           sourceName: 'Google Street View',
           retrievedAt,
           attributions: [{ displayName: 'Google Street View' }],
@@ -160,6 +164,7 @@ export async function discoverStreetViewMetadata(
           status: 'error',
           provenance: {
             sourceType: 'google_street_view',
+            provenanceClass: 'STREET_VIEW_IMAGERY',
             sourceName: 'Google Street View',
             retrievedAt,
             attributions: [{ displayName: 'Google Street View' }],
@@ -202,6 +207,7 @@ export async function discoverStreetViewMetadata(
           copyright,
           provenance: {
             sourceType: 'google_street_view',
+            provenanceClass: 'STREET_VIEW_IMAGERY',
             sourceName: 'Google Street View',
             sourceUrl,
             externalId: json.pano_id,
@@ -219,6 +225,7 @@ export async function discoverStreetViewMetadata(
           status: 'no_coverage',
           provenance: {
             sourceType: 'google_street_view',
+            provenanceClass: 'STREET_VIEW_IMAGERY',
             sourceName: 'Google Street View',
             retrievedAt,
             attributions: [{ displayName: 'Google Street View' }],
@@ -236,6 +243,7 @@ export async function discoverStreetViewMetadata(
           status: 'api_not_enabled',
           provenance: {
             sourceType: 'google_street_view',
+            provenanceClass: 'STREET_VIEW_IMAGERY',
             sourceName: 'Google Street View',
             retrievedAt,
             attributions: [{ displayName: 'Google Street View' }],
@@ -252,6 +260,7 @@ export async function discoverStreetViewMetadata(
           status: 'error',
           provenance: {
             sourceType: 'google_street_view',
+            provenanceClass: 'STREET_VIEW_IMAGERY',
             sourceName: 'Google Street View',
             retrievedAt,
             attributions: [{ displayName: 'Google Street View' }],
@@ -269,6 +278,7 @@ export async function discoverStreetViewMetadata(
         status: 'error',
         provenance: {
           sourceType: 'google_street_view',
+          provenanceClass: 'STREET_VIEW_IMAGERY',
           sourceName: 'Google Street View',
           retrievedAt,
           attributions: [{ displayName: 'Google Street View' }],
@@ -368,6 +378,7 @@ export async function discoverPlacePhotos(
       ...(p.flagContentUri ? { flagContentUri: p.flagContentUri } : {}),
       provenance: {
         sourceType: 'google_places_photo',
+        provenanceClass: 'GOOGLE_PLACES_INFORMATION',
         sourceName: 'Google Places API (New)',
         ...(sourceUrl ? { sourceUrl } : {}),
         externalId: p.name,
@@ -389,41 +400,178 @@ export async function discoverPlacePhotos(
   };
 }
 
-interface YouTubeSearchResponse {
-  items?: Array<{
-    id?: { videoId?: string };
-    snippet?: {
-      title?: string;
-      channelTitle?: string;
-      channelId?: string;
-      publishedAt?: string;
-      thumbnails?: {
-        high?: { url?: string };
-        medium?: { url?: string };
-        default?: { url?: string };
-      };
+interface YouTubeSearchItem {
+  id?: { videoId?: string };
+  snippet?: {
+    title?: string;
+    description?: string;
+    channelTitle?: string;
+    channelId?: string;
+    publishedAt?: string;
+    thumbnails?: {
+      high?: { url?: string };
+      medium?: { url?: string };
+      default?: { url?: string };
     };
-  }>;
+  };
+}
+
+interface YouTubeSearchResponse {
+  items?: YouTubeSearchItem[];
   error?: { message?: string };
 }
 
-function buildVideoQuery(place: Place): string {
-  const parts = [place.name.trim()];
+const GENERIC_VIDEO_STOP_WORDS = new Set([
+  'the', 'and', 'for', 'with', 'from', 'near', 'that', 'this', 'your', 'into',
+  'hospital', 'clinic', 'medical', 'centre', 'center', 'building', 'station',
+  'road', 'street', 'marg', 'nagar', 'chowk', 'main', 'office', 'bank', 'mall',
+  'complex', 'plaza', 'hall', 'pune', 'mumbai', 'delhi', 'india', 'maharashtra',
+  'gate', 'entrance', 'walkthrough', 'tour', 'visit', 'inside', 'review',
+]);
+
+const ENTRANCE_ACCESS_TERMS = [
+  'entrance', 'entry', 'gate', 'ramp', 'wheelchair', 'accessibility', 'accessible',
+  'step-free', 'step free', 'lift', 'elevator', 'walkthrough', 'approach',
+  'drop-off', 'drop off', 'dropoff', 'opd', 'handrail', 'tactile', 'disabled',
+  'barrier-free', 'barrier free', 'curb', 'kerb', 'doorway',
+];
+
+const GENERAL_TOUR_TERMS = [
+  'tour', 'inside', 'campus', 'visit', 'building', 'review', 'vlog', 'overview', 'exterior',
+];
+
+function extractCityToken(place: Place): string | null {
   const cityToken = place.formattedAddress
     .split(',')
     .map((s) => s.trim())
     .filter(Boolean)
     .slice(-3, -1)
     .find((s) => !/\d{5,}/.test(s));
-  if (cityToken && !place.name.toLowerCase().includes(cityToken.toLowerCase())) {
-    parts.push(cityToken);
+  return cityToken ?? null;
+}
+
+function buildVideoQueries(place: Place): [string, string] {
+  const name = place.name.trim();
+  const cityToken = extractCityToken(place);
+  const citySuffix =
+    cityToken && !name.toLowerCase().includes(cityToken.toLowerCase()) ? ` ${cityToken}` : '';
+  return [
+    `${name}${citySuffix} entrance walkthrough OR wheelchair access OR accessibility`,
+    `${name}${citySuffix} building tour entrance`,
+  ];
+}
+
+function normalizeForMatch(raw: string): string {
+  return raw
+    .toLowerCase()
+    .replace(/[^\p{L}\p{N}\s-]+/gu, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
+export interface VideoRelevanceEvaluation {
+  relevant: boolean;
+  relevanceTier: 'entrance_focused' | 'general_tour';
+  relevanceScore: number;
+  relevanceReason: string;
+  ageMonths: number | null;
+  isOutdated: boolean;
+  limitations: string[];
+}
+
+export function scorePublicVideoRelevance(
+  candidate: { title: string; description?: string; publishedAt?: string },
+  place: Place,
+  now: Date,
+): VideoRelevanceEvaluation {
+  const normName = normalizeForMatch(place.name);
+  const normText = normalizeForMatch(`${candidate.title} ${candidate.description ?? ''}`);
+  const cityToken = extractCityToken(place);
+  const normCity = cityToken ? normalizeForMatch(cityToken) : '';
+
+  const allNameTokens = normName
+    .split(/\s+/)
+    .filter((t) => t.length >= 3);
+  const distinctiveTokens = allNameTokens.filter((t) => !GENERIC_VIDEO_STOP_WORDS.has(t));
+  const matchTokens = distinctiveTokens.length > 0 ? distinctiveTokens : allNameTokens;
+
+  const fullNameMatch = normName.length >= 4 && normText.includes(normName);
+  const matchedDestTokens = matchTokens.filter((t) => normText.includes(t));
+
+  // Strict destination relevance gate — reject unrelated videos cleanly
+  if (!fullNameMatch && matchedDestTokens.length === 0) {
+    return {
+      relevant: false,
+      relevanceTier: 'general_tour',
+      relevanceScore: 0,
+      relevanceReason: 'Does not clearly match the destination name.',
+      ageMonths: computeImageryAgeMonths(candidate.publishedAt?.slice(0, 10), now),
+      isOutdated: false,
+      limitations: [],
+    };
   }
-  parts.push('entrance walkthrough');
-  return parts.join(' ');
+
+  let score = 0;
+  if (fullNameMatch) {
+    score += 45;
+  } else {
+    score += 35 + Math.max(0, matchedDestTokens.length - 1) * 12;
+  }
+
+  const cityMatched = Boolean(normCity && normCity.length >= 3 && normText.includes(normCity));
+  if (cityMatched) score += 15;
+
+  const accessHits = ENTRANCE_ACCESS_TERMS.filter((term) => normText.includes(term));
+  if (accessHits.length > 0) {
+    score += 25 + Math.min(3, accessHits.length - 1) * 8;
+  }
+
+  const tourHits = GENERAL_TOUR_TERMS.filter((term) => normText.includes(term));
+  if (tourHits.length > 0) {
+    score += 10;
+  }
+
+  const relevanceTier: 'entrance_focused' | 'general_tour' =
+    accessHits.length > 0 ? 'entrance_focused' : 'general_tour';
+
+  const ageMonths = computeImageryAgeMonths(candidate.publishedAt?.slice(0, 10), now);
+  const isOutdated = ageMonths !== null && ageMonths > YOUTUBE_OUTDATED_MONTHS;
+
+  const limitations: string[] = [];
+  if (isOutdated) {
+    limitations.push(
+      `Published over ${YOUTUBE_OUTDATED_MONTHS} months ago (${ageMonths} months old); entrance layout, ramps, or kerbs may have changed.`,
+    );
+  }
+  if (relevanceTier === 'general_tour') {
+    limitations.push(
+      'General building tour — never assume this proves entrance accessibility or step-free access.',
+    );
+  }
+  limitations.push(
+    'Third-party public YouTube video — not independently reviewed or verified by AccessPulse.',
+    'Does not guarantee current entrance conditions or physical accessibility measurements.',
+  );
+
+  const relevanceReason =
+    relevanceTier === 'entrance_focused'
+      ? `Matches ${place.name}${cityMatched ? ` (${cityToken})` : ''} and mentions ${accessHits.slice(0, 2).join(', ')}.`
+      : `Matches ${place.name}${cityMatched ? ` (${cityToken})` : ''} as a general tour — entrance accessibility not established.`;
+
+  return {
+    relevant: true,
+    relevanceTier,
+    relevanceScore: Math.min(100, score),
+    relevanceReason,
+    ageMonths,
+    isOutdated,
+    limitations,
+  };
 }
 
 /**
- * Discovers publicly embeddable walkthrough videos via YouTube Data API v3 only.
+ * Discovers publicly embeddable walkthrough videos via YouTube Data API v3 only,
+ * applying strict destination & entrance-relevance filtering and outdated warnings.
  * Never scrapes YouTube HTML, downloads videos, or feeds third-party videos into Gemini.
  */
 export async function discoverPublicWalkthroughVideos(
@@ -454,22 +602,28 @@ export async function discoverPublicWalkthroughVideos(
   }
 
   const fetchFn = options?.fetchImpl ?? globalThis.fetch;
-  const query = buildVideoQuery(place);
-  try {
+  const [primaryQuery, secondaryQuery] = buildVideoQueries(place);
+  const retrievedAt = now.toISOString();
+
+  const runSearch = async (query: string, maxResults: number) => {
     const url =
-      `${YOUTUBE_SEARCH_URL}?part=snippet&type=video&videoEmbeddable=true&safeSearch=strict&maxResults=3` +
+      `${YOUTUBE_SEARCH_URL}?part=snippet&type=video&videoEmbeddable=true&safeSearch=strict&maxResults=${maxResults}` +
       `&q=${encodeURIComponent(query)}&key=${encodeURIComponent(apiKey)}`;
-    const res = await fetchFn(url, { method: 'GET' });
-    if (res.status === 403 || res.status === 429) {
-      options?.logger?.warn(`YouTube Data API v3 returned HTTP ${res.status} for ${place.placeId}.`);
+    return fetchFn(url, { method: 'GET' });
+  };
+
+  try {
+    const primaryRes = await runSearch(primaryQuery, 8);
+    if (primaryRes.status === 403 || primaryRes.status === 429) {
+      options?.logger?.warn(`YouTube Data API v3 returned HTTP ${primaryRes.status} for ${place.placeId}.`);
       return {
         status: 'unavailable',
         note: 'YouTube Data API v3 is currently unavailable or quota-limited. Check again later.',
         items: [],
       };
     }
-    if (!res.ok) {
-      options?.logger?.warn(`YouTube Data API v3 returned HTTP ${res.status} for ${place.placeId}.`);
+    if (!primaryRes.ok) {
+      options?.logger?.warn(`YouTube Data API v3 returned HTTP ${primaryRes.status} for ${place.placeId}.`);
       return {
         status: 'error',
         note: 'Could not search public walkthrough videos right now.',
@@ -477,16 +631,32 @@ export async function discoverPublicWalkthroughVideos(
       };
     }
 
-    const json = (await res.json()) as YouTubeSearchResponse;
-    const retrievedAt = now.toISOString();
-    const items: PublicVideoReference[] = (json.items ?? [])
-      .map((item): PublicVideoReference | null => {
-        const videoId = item.id?.videoId?.trim() ?? '';
-        if (!YOUTUBE_VIDEO_ID_REGEX.test(videoId)) return null;
+    const primaryJson = (await primaryRes.json()) as YouTubeSearchResponse;
+    const rawById = new Map<string, YouTubeSearchItem>();
+    for (const item of primaryJson.items ?? []) {
+      const vid = item.id?.videoId?.trim() ?? '';
+      if (YOUTUBE_VIDEO_ID_REGEX.test(vid) && !rawById.has(vid)) {
+        rawById.set(vid, item);
+      }
+    }
+
+    const evaluateAll = () => {
+      const kept: PublicVideoReference[] = [];
+      let filteredOutCount = 0;
+
+      for (const [videoId, item] of rawById.entries()) {
         const title = item.snippet?.title?.trim() || 'Untitled video';
+        const description = item.snippet?.description?.trim() || undefined;
         const channelTitle = item.snippet?.channelTitle?.trim() || 'YouTube creator';
         const channelId = item.snippet?.channelId?.trim() || undefined;
         const publishedAt = item.snippet?.publishedAt?.trim() || undefined;
+        const evalRes = scorePublicVideoRelevance({ title, description, publishedAt }, place, now);
+
+        if (!evalRes.relevant) {
+          filteredOutCount += 1;
+          continue;
+        }
+
         const thumbnailUrl =
           item.snippet?.thumbnails?.high?.url ||
           item.snippet?.thumbnails?.medium?.url ||
@@ -495,7 +665,7 @@ export async function discoverPublicWalkthroughVideos(
         const watchUrl = `https://www.youtube.com/watch?v=${encodeURIComponent(videoId)}`;
         const embedUrl = `https://www.youtube-nocookie.com/embed/${encodeURIComponent(videoId)}`;
 
-        return {
+        kept.push({
           videoId,
           title,
           channelTitle,
@@ -504,8 +674,15 @@ export async function discoverPublicWalkthroughVideos(
           watchUrl,
           ...(thumbnailUrl ? { thumbnailUrl } : {}),
           ...(publishedAt ? { publishedAt } : {}),
+          ...(description ? { descriptionSnippet: description.slice(0, 180) } : {}),
+          relevanceTier: evalRes.relevanceTier,
+          relevanceScore: evalRes.relevanceScore,
+          relevanceReason: evalRes.relevanceReason,
+          isOutdated: evalRes.isOutdated,
+          ageMonths: evalRes.ageMonths,
           provenance: {
             sourceType: 'youtube_public_video',
+            provenanceClass: 'EXTERNAL_YOUTUBE_VIDEO',
             sourceName: 'YouTube Data API v3',
             sourceUrl: watchUrl,
             externalId: videoId,
@@ -518,25 +695,65 @@ export async function discoverPublicWalkthroughVideos(
               },
             ],
             verificationStatus: 'external_unverified',
-            limitations: [
-              'Third-party public YouTube video — not independently reviewed or verified by AccessPulse.',
-              'Does not guarantee current entrance conditions or physical accessibility measurements.',
-            ],
+            limitations: evalRes.limitations,
           },
-        };
-      })
-      .filter((v): v is PublicVideoReference => v !== null);
+        });
+      }
 
+      // Prioritize entrance/accessibility-focused videos, then relevance score, then recency
+      kept.sort((a, b) => {
+        const tierRank = (t?: string) => (t === 'entrance_focused' ? 2 : 1);
+        const tierDiff = tierRank(b.relevanceTier) - tierRank(a.relevanceTier);
+        if (tierDiff !== 0) return tierDiff;
+        const scoreDiff = (b.relevanceScore ?? 0) - (a.relevanceScore ?? 0);
+        if (scoreDiff !== 0) return scoreDiff;
+        return Date.parse(b.publishedAt ?? '0') - Date.parse(a.publishedAt ?? '0');
+      });
+
+      return { kept, filteredOutCount };
+    };
+
+    let { kept, filteredOutCount } = evaluateAll();
+
+    // Run secondary broader building-tour query only if primary returned fewer than 2 relevant videos
+    if (kept.length < 2) {
+      try {
+        const secondaryRes = await runSearch(secondaryQuery, 6);
+        if (secondaryRes.ok) {
+          const secondaryJson = (await secondaryRes.json()) as YouTubeSearchResponse;
+          let addedNew = false;
+          for (const item of secondaryJson.items ?? []) {
+            const vid = item.id?.videoId?.trim() ?? '';
+            if (YOUTUBE_VIDEO_ID_REGEX.test(vid) && !rawById.has(vid)) {
+              rawById.set(vid, item);
+              addedNew = true;
+            }
+          }
+          if (addedNew) {
+            ({ kept, filteredOutCount } = evaluateAll());
+          }
+        }
+      } catch {
+        // Non-fatal secondary lookup failure; preserve primary results
+      }
+    }
+
+    const items = kept.slice(0, 4);
     const payload: VisualAccessDiscoveryResponse['publicVideos'] =
       items.length > 0
         ? {
             status: 'available',
-            note: 'Public embeddable walkthrough videos from YouTube. Attribution belongs to each creator; videos are not automatically analyzed or verified.',
+            note: 'Public embeddable YouTube videos filtered for destination & entrance relevance. Attribution belongs to each creator; general tours never prove entrance accessibility.',
+            ...(filteredOutCount > 0 ? { filteredOutCount } : {}),
             items,
           }
         : {
             status: 'no_coverage',
-            note: 'No embeddable public walkthrough videos were found for this destination.',
+            note:
+              filteredOutCount > 0
+                ? `Found ${filteredOutCount} public video(s), but none clearly matched this destination's entrance or accessibility.`
+                : 'No embeddable public walkthrough videos were found for this destination.',
+            ...(filteredOutCount > 0 ? { filteredOutCount } : {}),
             items: [],
           };
 
@@ -555,11 +772,43 @@ export async function discoverPublicWalkthroughVideos(
   }
 }
 
+function buildPlacesInfo(
+  place: Place,
+  googleSupplement: GooglePlaceSupplement | null | undefined,
+  retrievedAt: string,
+): VisualDiscoveryPlacesInfo {
+  const opts = place.googleAccessibilityOptions ?? {};
+  const hasAnyFlag =
+    opts.wheelchairAccessibleEntrance !== undefined ||
+    opts.wheelchairAccessibleParking !== undefined ||
+    opts.wheelchairAccessibleRestroom !== undefined ||
+    opts.wheelchairAccessibleSeating !== undefined;
+  const entranceCount = googleSupplement?.entrances?.length ?? 0;
+  const navigationPointCount = googleSupplement?.navigationPoints?.length ?? 0;
+  const hasPlacesData = hasAnyFlag || entranceCount > 0 || navigationPointCount > 0;
+
+  return {
+    provenanceClass: hasPlacesData ? 'GOOGLE_PLACES_INFORMATION' : 'UNKNOWN',
+    accessibilityOptions: opts,
+    ...(googleSupplement?.businessStatus ? { businessStatus: googleSupplement.businessStatus } : {}),
+    ...(typeof googleSupplement?.openNow === 'boolean' ? { openNow: googleSupplement.openNow } : {}),
+    entranceCount,
+    navigationPointCount,
+    ...(googleSupplement?.googleMapsUri ? { googleMapsUri: googleSupplement.googleMapsUri } : {}),
+    retrievedAt: googleSupplement?.retrievedAt ?? retrievedAt,
+    limitations: [
+      'External Google Places metadata — never automatically becomes a verified AccessPulse audit.',
+      'Attribute capture dates are not provided by Google Places; check entrance conditions or film a walkthrough if uncertain.',
+    ],
+  };
+}
+
 export async function buildVisualAccessDiscovery(
   input: {
     place: Place;
     hasVerifiedAudit: boolean;
     approachPoints?: Array<{ label: string; location: GeoPoint }>;
+    googleSupplement?: GooglePlaceSupplement | null;
   },
   options?: {
     fetchImpl?: typeof fetch;
@@ -598,6 +847,7 @@ export async function buildVisualAccessDiscovery(
   ]);
 
   const geminiAvailable = hasGeminiApiKey();
+  const placesInfo = buildPlacesInfo(input.place, input.googleSupplement, now.toISOString());
 
   return {
     placeId: input.place.placeId,
@@ -605,6 +855,7 @@ export async function buildVisualAccessDiscovery(
     hasVerifiedAudit: input.hasVerifiedAudit,
     retrievedAt: now.toISOString(),
     safetyDisclaimer: VISUAL_DISCOVERY_SAFETY_DISCLAIMER,
+    placesInfo,
     streetView,
     photos,
     publicVideos,

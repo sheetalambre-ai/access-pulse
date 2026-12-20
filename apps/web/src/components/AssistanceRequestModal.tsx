@@ -23,6 +23,7 @@ import {
 } from '@accesspulse/shared';
 import { createAssistanceRequest } from '../lib/api';
 import { useAnnouncer } from '../lib/live-region';
+import { playSuccessCue } from '../lib/sound-cues';
 
 const ATTR_LABELS: Record<AccessibilityAttributeKey, string> = {
   step_free_entrance: 'Step-free entrance',
@@ -169,6 +170,7 @@ export function AssistanceRequestModal({
       });
       setCreated(res.request);
       onCreated?.(res.request);
+      playSuccessCue();
       announce(`Verification request ${res.request.requestId} created.`);
     } catch (err) {
       const msg = err instanceof Error ? err.message : 'Could not save verification request.';

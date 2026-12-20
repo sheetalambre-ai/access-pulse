@@ -6,8 +6,10 @@ import {
   Compass,
   ExternalLink,
   Eye,
+  HandHelping,
   Image as ImageIcon,
   Loader2,
+  MapPin,
   Play,
   RefreshCw,
   ShieldAlert,
@@ -15,6 +17,7 @@ import {
   Youtube,
 } from 'lucide-react';
 import type {
+  EvidenceProvenanceClass,
   LanguageCode,
   MobilityProfile,
   Place,
@@ -26,6 +29,7 @@ import type {
 import { analyzeVisionSnapshot, getPlaceVisualDiscovery } from '../lib/api';
 import { useAnnouncer } from '../lib/live-region';
 import { prepareCameraSnapshot } from '../ask/VoiceAskPanel';
+import { AssistanceRequestModal } from './AssistanceRequestModal';
 import { StreetViewInspector } from './StreetViewInspector';
 
 type DiscoveryTabId = 'street_view' | 'photos' | 'videos' | 'camera';
@@ -75,12 +79,22 @@ function formatRetrievedAt(iso: string): string {
   });
 }
 
+const PROVENANCE_CLASS_LABEL: Record<EvidenceProvenanceClass, string> = {
+  VERIFIED_ACCESSPULSE_AUDIT: 'VERIFIED_ACCESSPULSE_AUDIT',
+  GOOGLE_PLACES_INFORMATION: 'GOOGLE_PLACES_INFORMATION',
+  STREET_VIEW_IMAGERY: 'STREET_VIEW_IMAGERY',
+  EXTERNAL_YOUTUBE_VIDEO: 'EXTERNAL_YOUTUBE_VIDEO',
+  COMMUNITY_REPORT: 'COMMUNITY_REPORT',
+  SYNTHETIC_DEMO: 'Synthetic Demo',
+  UNKNOWN: 'UNKNOWN',
+};
+
 function PhotoCard({ photo }: { photo: PlacePhotoReference }) {
   const [failed, setFailed] = useState(false);
 
   return (
-    <figure className="flex flex-col overflow-hidden rounded-2xl border border-[var(--ap-border)] bg-[var(--ap-surface)]">
-      <div className="relative aspect-[4/3] w-full bg-[var(--ap-surface-muted)]">
+    <figure className="ap-card-interactive flex flex-col overflow-hidden rounded-2xl border border-[var(--ap-border)] bg-[var(--ap-surface)]">
+      <div className="ap-img-zoom relative aspect-[4/3] w-full bg-[var(--ap-surface-muted)]">
         {failed ? (
           <div className="flex h-full w-full flex-col items-center justify-center gap-1.5 p-4 text-center text-xs text-[var(--ap-text-muted)]">
             <ImageIcon className="h-6 w-6" aria-hidden="true" />
@@ -98,7 +112,10 @@ function PhotoCard({ photo }: { photo: PlacePhotoReference }) {
       </div>
 
       <figcaption className="flex flex-1 flex-col justify-between gap-2 p-3 text-xs text-[var(--ap-text-secondary)]">
-        <div className="space-y-1">
+        <div className="space-y-1.5">
+          <span className="inline-block rounded-full bg-[var(--ap-primary-soft)] px-2 py-0.5 font-mono text-[10px] font-bold text-[var(--ap-primary)]">
+            {PROVENANCE_CLASS_LABEL[photo.provenance.provenanceClass ?? 'GOOGLE_PLACES_INFORMATION']}
+          </span>
           <p className="font-semibold text-[var(--ap-text)]">
             Photo by{' '}
             {photo.provenance.attributions.map((attr, i) => (
@@ -109,7 +126,7 @@ function PhotoCard({ photo }: { photo: PlacePhotoReference }) {
                     href={attr.uri}
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="text-[var(--ap-primary)] underline-offset-2 hover:underline"
+                    className="inline-flex min-h-[48px] items-center text-[var(--ap-primary)] underline-offset-2 hover:underline"
                   >
                     {attr.displayName}
                   </a>
@@ -131,7 +148,7 @@ function PhotoCard({ photo }: { photo: PlacePhotoReference }) {
               href={photo.googleMapsUri}
               target="_blank"
               rel="noopener noreferrer"
-              className="inline-flex items-center gap-1 font-bold text-[var(--ap-primary)] underline-offset-2 hover:underline"
+              className="inline-flex min-h-[48px] items-center gap-1 px-2 font-bold text-[var(--ap-primary)] underline-offset-2 hover:underline"
             >
               <span>Google Maps</span>
               <ExternalLink className="h-3 w-3 shrink-0" aria-hidden="true" />
@@ -146,10 +163,11 @@ function PhotoCard({ photo }: { photo: PlacePhotoReference }) {
 function VideoCard({ video }: { video: PublicVideoReference }) {
   const [loaded, setLoaded] = useState(false);
   const pubDate = formatDate(video.publishedAt);
+  const isEntranceFocused = video.relevanceTier === 'entrance_focused';
 
   return (
-    <article className="flex flex-col overflow-hidden rounded-2xl border border-[var(--ap-border)] bg-[var(--ap-surface)]">
-      <div className="relative aspect-video w-full bg-slate-900">
+    <article className="ap-card-interactive flex flex-col overflow-hidden rounded-2xl border border-[var(--ap-border)] bg-[var(--ap-surface)]">
+      <div className="ap-img-zoom relative aspect-video w-full bg-slate-900">
         {loaded ? (
           <iframe
             src={video.embedUrl}
@@ -186,7 +204,28 @@ function VideoCard({ video }: { video: PublicVideoReference }) {
       </div>
 
       <div className="flex flex-1 flex-col justify-between gap-2 p-3.5 text-xs">
-        <div className="space-y-1">
+        <div className="space-y-1.5">
+          <div className="flex flex-wrap items-center gap-1.5">
+            <span className="rounded-full bg-[var(--ap-primary-soft)] px-2 py-0.5 font-mono text-[10px] font-bold text-[var(--ap-primary)]">
+              {PROVENANCE_CLASS_LABEL[video.provenance.provenanceClass ?? 'EXTERNAL_YOUTUBE_VIDEO']}
+            </span>
+            {video.relevanceTier && (
+              <span
+                className={`rounded-full border px-2 py-0.5 text-[10px] font-bold ${
+                  isEntranceFocused
+                    ? 'border-[var(--ap-usable-border)]/50 bg-[var(--ap-usable-bg)] text-[var(--ap-usable-text)]'
+                    : 'border-[var(--ap-help-border)] bg-[var(--ap-help-bg)] text-[var(--ap-help-text)]'
+                }`}
+              >
+                {isEntranceFocused ? 'Entrance & access match' : 'General tour only'}
+              </span>
+            )}
+            {video.isOutdated && (
+              <span className="rounded-full border border-[var(--ap-help-border)] bg-[var(--ap-help-bg)] px-2 py-0.5 text-[10px] font-bold text-[var(--ap-help-text)]">
+                Outdated (&gt;3 yrs)
+              </span>
+            )}
+          </div>
           <h3 className="line-clamp-2 text-sm font-bold leading-snug text-[var(--ap-text)]">
             {video.title}
           </h3>
@@ -197,17 +236,18 @@ function VideoCard({ video }: { video: PublicVideoReference }) {
                 href={video.provenance.attributions[0].uri}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="font-semibold text-[var(--ap-primary)] underline-offset-2 hover:underline"
+                className="inline-flex min-h-[48px] items-center font-semibold text-[var(--ap-primary)] underline-offset-2 hover:underline"
               >
                 {video.channelTitle}
               </a>
             ) : (
               <span className="font-semibold">{video.channelTitle}</span>
             )}
-            {pubDate ? ` · Published ${pubDate}` : ''}
+            {pubDate ? ` · Published ${pubDate}` : ' · Date unavailable'}
           </p>
           <p className="text-[11px] text-[var(--ap-text-muted)]">
-            Third-party public video · Unverified · Does not prove current accessibility.
+            {video.relevanceReason ??
+              'Third-party public video · Unverified · Does not prove current accessibility.'}
           </p>
         </div>
 
@@ -219,7 +259,7 @@ function VideoCard({ video }: { video: PublicVideoReference }) {
             href={video.watchUrl}
             target="_blank"
             rel="noopener noreferrer"
-            className="inline-flex items-center gap-1 font-bold text-[var(--ap-primary)] underline-offset-2 hover:underline"
+            className="inline-flex min-h-[48px] items-center gap-1 px-2 font-bold text-[var(--ap-primary)] underline-offset-2 hover:underline"
           >
             <span>YouTube</span>
             <ExternalLink className="h-3 w-3 shrink-0" aria-hidden="true" />
@@ -242,6 +282,7 @@ export function VisualAccessDiscoverySection({
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [activeTab, setActiveTab] = useState<DiscoveryTabId>('street_view');
+  const [assistanceOpen, setAssistanceOpen] = useState(false);
 
   // Camera Assist inline state
   const [cameraQuestion, setCameraQuestion] = useState('');
@@ -427,6 +468,27 @@ export function VisualAccessDiscoverySection({
 
       {data && (
         <div className="space-y-5">
+          {/* Google Places Supplementary Details Strip */}
+          {data.placesInfo && (
+            <div
+              data-testid="vd-places-info-strip"
+              className="flex flex-col gap-2 rounded-2xl border border-[var(--ap-border)] bg-[var(--ap-surface)] px-4 py-3 text-xs text-[var(--ap-text-secondary)] sm:flex-row sm:flex-wrap sm:items-center sm:justify-between"
+            >
+              <div className="flex flex-wrap items-center gap-2">
+                <MapPin className="h-4 w-4 shrink-0 text-[var(--ap-primary)]" aria-hidden="true" />
+                <span className="rounded-full bg-[var(--ap-primary-soft)] px-2 py-0.5 font-mono text-[10px] font-bold text-[var(--ap-primary)]">
+                  {data.placesInfo.provenanceClass}
+                </span>
+                <span className="font-semibold text-[var(--ap-text)]">
+                  {data.placesInfo.entranceCount} entrance pin(s) · {data.placesInfo.navigationPointCount} drop-off point(s)
+                </span>
+              </div>
+              <span className="text-[11px] text-[var(--ap-text-muted)]">
+                Retrieved {formatRetrievedAt(data.placesInfo.retrievedAt)}
+              </span>
+            </div>
+          )}
+
           {/* Useful Fallback Banner when all external visual sources are empty */}
           {allExternalEmpty && (
             <div
@@ -437,7 +499,7 @@ export function VisualAccessDiscoverySection({
                 No external Street View, photos, or public walkthrough videos are available yet
               </p>
               <p className="text-xs leading-relaxed text-[var(--ap-text-secondary)]">
-                You can still inspect the entrance safely when you arrive using Gemini Camera Assist, check coordinates directly in Google Maps, or film a short walkthrough to help future travellers.
+                You can still inspect the entrance safely when you arrive using Gemini Camera Assist, request community verification, or film a short walkthrough to help future travellers.
               </p>
               <div className="flex flex-wrap gap-2.5 pt-1">
                 <button
@@ -447,6 +509,15 @@ export function VisualAccessDiscoverySection({
                 >
                   <Camera className="h-4 w-4 shrink-0" aria-hidden="true" />
                   <span>Inspect with Camera Assist</span>
+                </button>
+                <button
+                  type="button"
+                  data-testid="vd-request-assistance-btn"
+                  onClick={() => setAssistanceOpen(true)}
+                  className="inline-flex min-h-[48px] items-center gap-2 rounded-full border border-[var(--ap-border-strong)] bg-[var(--ap-surface)] px-4 text-xs font-bold text-[var(--ap-text)] transition-colors hover:border-[var(--ap-primary)]"
+                >
+                  <HandHelping className="h-4 w-4 shrink-0 text-[var(--ap-primary)]" aria-hidden="true" />
+                  <span>Request verification</span>
                 </button>
                 <Link
                   to={captureUrl}
@@ -573,13 +644,23 @@ export function VisualAccessDiscoverySection({
                     : 'No public walkthrough videos found'}
                 </p>
                 <p>{data.publicVideos.note}</p>
-                <Link
-                  to={captureUrl}
-                  className="mt-1 inline-flex min-h-[48px] items-center gap-2 rounded-full border border-[var(--ap-border-strong)] bg-[var(--ap-surface)] px-4 text-xs font-bold text-[var(--ap-primary)] hover:border-[var(--ap-primary)]"
-                >
-                  <Video className="h-4 w-4 shrink-0" aria-hidden="true" />
-                  <span>Film a verified walkthrough instead</span>
-                </Link>
+                <div className="flex flex-wrap gap-2.5 pt-1">
+                  <button
+                    type="button"
+                    onClick={() => setAssistanceOpen(true)}
+                    className="inline-flex min-h-[48px] items-center gap-2 rounded-full border border-[var(--ap-border-strong)] bg-[var(--ap-surface)] px-4 text-xs font-bold text-[var(--ap-text)] hover:border-[var(--ap-primary)]"
+                  >
+                    <HandHelping className="h-4 w-4 shrink-0 text-[var(--ap-primary)]" aria-hidden="true" />
+                    <span>Request verification</span>
+                  </button>
+                  <Link
+                    to={captureUrl}
+                    className="inline-flex min-h-[48px] items-center gap-2 rounded-full border border-[var(--ap-border-strong)] bg-[var(--ap-surface)] px-4 text-xs font-bold text-[var(--ap-primary)] hover:border-[var(--ap-primary)]"
+                  >
+                    <Video className="h-4 w-4 shrink-0" aria-hidden="true" />
+                    <span>Film a verified walkthrough instead</span>
+                  </Link>
+                </div>
               </div>
             ) : (
               <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
@@ -764,6 +845,19 @@ export function VisualAccessDiscoverySection({
           </p>
         </div>
       )}
+
+      <AssistanceRequestModal
+        open={assistanceOpen}
+        onClose={() => setAssistanceOpen(false)}
+        place={{
+          placeId: place.placeId,
+          name: place.name,
+          formattedAddress: place.formattedAddress,
+          location: place.location,
+        }}
+        profilePreset={profile.preset}
+        language={language}
+      />
     </section>
   );
 }

@@ -1,0 +1,93 @@
+{
+  "scenarioId": "syn_04_office_broken_kerb",
+  "provenance": "synthetic_demo",
+  "isSyntheticSimulation": true,
+  "buildingType": "public_office",
+  "buildingTypeLabel": "Public Office",
+  "fictionalPlaceTitle": "Simulated Civic Office Block (Fictional)",
+  "intendedVisualConditions": "Daylight approach to an ochre-and-white civic office compound with a cracked broken concrete kerb, tree-root heave, bollard pinch point, and stacked bricks obstructing the footpath.",
+  "durationSeconds": 60,
+  "videoFilename": "syn_04_office_broken_kerb_synthetic.mp4",
+  "videoUrl": "/media/synthetic/syn_04_office_broken_kerb_synthetic.mp4",
+  "thumbnailUrl": "/media/synthetic/thumbs/syn_04_office_broken_kerb_01.jpg",
+  "routeSummary": "Fictional walkthrough from an asphalt street drop-off onto a broken concrete kerb and paver pathway narrowed by stacked construction bricks, roots, and a concrete bollard before reaching the porch doorway.",
+  "timestamps": [
+    {
+      "start": "00:00",
+      "end": "00:19",
+      "feature": "Street drop-off & gate",
+      "description": "Asphalt street edge facing the open compound gate in dappled tree shade."
+    },
+    {
+      "start": "00:20",
+      "end": "00:39",
+      "feature": "Broken kerb & blocked path",
+      "description": "Cracked crumbling kerb, heaved pavers from tree roots, bollard, and stacked bricks obstructing clear passage."
+    },
+    {
+      "start": "00:40",
+      "end": "00:59",
+      "feature": "Porch & double doorway",
+      "description": "Wooden-and-glass double entrance doorway beneath a weathered concrete porch."
+    }
+  ],
+  "positives": [],
+  "expectedObservations": [
+    {
+      "findingId": "syn_fnd_04_1",
+      "auditId": "syn_04_office_broken_kerb",
+      "type": "kerb",
+      "start": "00:20",
+      "end": "00:30",
+      "startSeconds": 20,
+      "severity": 4,
+      "confidence": "high",
+      "description": "Broken concrete footpath kerb crumbles into loose rubble with no flush kerb cut.",
+      "alternativesSeen": [],
+      "framePath": "thumbs/syn_04_office_broken_kerb_02.jpg",
+      "frameUrl": "/media/synthetic/thumbs/syn_04_office_broken_kerb_02.jpg",
+      "contributorVerdict": "pending",
+      "provenance": "synthetic_demo"
+    },
+    {
+      "findingId": "syn_fnd_04_2",
+      "auditId": "syn_04_office_broken_kerb",
+      "type": "vehicle_obstruction",
+      "start": "00:25",
+      "end": "00:39",
+      "startSeconds": 25,
+      "severity": 4,
+      "confidence": "high",
+      "description": "Stacked red construction bricks, a concrete bollard, and tree roots obstruct the paver walkway.",
+      "alternativesSeen": [],
+      "framePath": "thumbs/syn_04_office_broken_kerb_02.jpg",
+      "frameUrl": "/media/synthetic/thumbs/syn_04_office_broken_kerb_02.jpg",
+      "contributorVerdict": "pending",
+      "provenance": "synthetic_demo"
+    }
+  ],
+  "unobservableProperties": [
+    "Exact remaining clear passage width around the brick stack",
+    "Height of the broken kerb lip in centimetres",
+    "How long temporary construction materials will remain on the path",
+    "Interior counter heights and upper-floor lift access"
+  ],
+  "matchCategories": [
+    "government_office",
+    "public_office",
+    "office",
+    "bank",
+    "civic"
+  ],
+  "matchKeywords": [
+    "office",
+    "government",
+    "bank",
+    "kerb",
+    "broken",
+    "obstructed",
+    "footpath",
+    "bricks"
+  ],
+  "disclaimer": "Synthetic AI-generated simulation video for software testing and model evaluation only. Not a recording of a real building and never published as a real accessibility audit."
+}

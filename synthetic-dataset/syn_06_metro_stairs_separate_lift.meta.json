@@ -1,0 +1,83 @@
+{
+  "scenarioId": "syn_06_metro_stairs_separate_lift",
+  "provenance": "synthetic_demo",
+  "isSyntheticSimulation": true,
+  "buildingType": "metro_station",
+  "buildingTypeLabel": "Metro Station",
+  "fictionalPlaceTitle": "Simulated Elevated Transit Gate (Fictional)",
+  "intendedVisualConditions": "Modern elevated metro street entrance clearly showing wide concrete stairs on the left and a separate recessed brushed-steel-and-glass lift vestibule at ground level on the right with tactile paving.",
+  "durationSeconds": 60,
+  "videoFilename": "syn_06_metro_stairs_separate_lift_synthetic.mp4",
+  "videoUrl": "/media/synthetic/syn_06_metro_stairs_separate_lift_synthetic.mp4",
+  "thumbnailUrl": "/media/synthetic/thumbs/syn_06_metro_stairs_separate_lift_01.jpg",
+  "routeSummary": "Fictional walkthrough from a street-side drop-off bay across a bollard-lined footpath past main concrete stairs on the left to a separate flush-threshold ground-level lift entrance on the right.",
+  "timestamps": [
+    {
+      "start": "00:00",
+      "end": "00:19",
+      "feature": "Street drop-off & footpath",
+      "description": "Clean tiled footpath with bollards and tactile paving approaching the station canopy."
+    },
+    {
+      "start": "00:20",
+      "end": "00:39",
+      "feature": "Stairs vs. separate lift",
+      "description": "Wide granite concrete stairs ascend on the left while a separate ground-level glass lift vestibule sits on the right."
+    },
+    {
+      "start": "00:40",
+      "end": "00:59",
+      "feature": "Side lift doors",
+      "description": "Brushed stainless sliding glass lift doors with a flush threshold and tactile strip."
+    }
+  ],
+  "positives": [
+    "lift_present",
+    "tactile_paving",
+    "level_entrance",
+    "handrail_present",
+    "good_lighting"
+  ],
+  "expectedObservations": [
+    {
+      "findingId": "syn_fnd_06_1",
+      "auditId": "syn_06_metro_stairs_separate_lift",
+      "type": "steps",
+      "start": "00:20",
+      "end": "00:38",
+      "startSeconds": 20,
+      "severity": 4,
+      "confidence": "high",
+      "description": "Main direct entry uses wide concrete stairs; step-free access requires taking the separate ground-level lift lobby on the right.",
+      "alternativesSeen": [
+        "Separate ground-level glass lift vestibule visible immediately on the right side with flush threshold"
+      ],
+      "framePath": "thumbs/syn_06_metro_stairs_separate_lift_02.jpg",
+      "frameUrl": "/media/synthetic/thumbs/syn_06_metro_stairs_separate_lift_02.jpg",
+      "contributorVerdict": "pending",
+      "provenance": "synthetic_demo"
+    }
+  ],
+  "unobservableProperties": [
+    "Whether the elevator is currently powered and operational (check Live Pulse)",
+    "Internal lift cabin turning diameter and braille/audio floor announcements",
+    "Fare-gate width and platform-to-train gap"
+  ],
+  "matchCategories": [
+    "metro_station",
+    "metro",
+    "transit",
+    "station",
+    "subway"
+  ],
+  "matchKeywords": [
+    "metro",
+    "lift",
+    "elevator",
+    "tactile",
+    "stairs",
+    "station",
+    "separate"
+  ],
+  "disclaimer": "Synthetic AI-generated simulation video for software testing and model evaluation only. Not a recording of a real building and never published as a real accessibility audit."
+}

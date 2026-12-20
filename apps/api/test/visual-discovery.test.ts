@@ -315,10 +315,218 @@ describe('Visual Access Discovery', () => {
     const summaryJson = summaryRes.json();
     // Google Places wheelchair entrance acts as verified baseline when no route video exists yet,
     // while querying visual discovery never fabricates an audited entrance record.
-    expect(summaryJson.overallVerdict.status).toBe('usable');
-    expect(summaryJson.overallVerdict.oneLineReason).toContain('no latest entrance video yet');
+    expect(summaryJson.overallVerdict.status).toBe('unknown');
+    expect(summaryJson.overallVerdict.oneLineReason).toContain('No verified entrance audit available');
     expect(summaryJson.entrances).toHaveLength(0);
 
+    await app.close();
+  }, 15_000);
+
+  it('filters irrelevant YouTube videos, ranks entrance_focused above general_tour, and flags outdated content', async () => {
+    const ytFetch = vi.fn<typeof fetch>(async () =>
+      new Response(
+        JSON.stringify({
+          items: [
+            {
+              id: { videoId: 'aaaaaaaaaaa' },
+              snippet: {
+                title: 'Best Biryani Recipe in Pune 2026',
+                description: 'Cooking vlog totally unrelated to any clinic.',
+                channelTitle: 'Foodie Hub',
+                publishedAt: '2026-10-01T00:00:00Z',
+              },
+            },
+            {
+              id: { videoId: 'bbbbbbbbbbb' },
+              snippet: {
+                title: 'Magarpatta Dawakhana Full Building Tour',
+                description: 'Inside campus overview vlog.',
+                channelTitle: 'City Explorer',
+                publishedAt: '2021-01-15T00:00:00Z', // > 36 months old!
+              },
+            },
+            {
+              id: { videoId: 'ccccccccccc' },
+              snippet: {
+                title: 'Magarpatta Dawakhana Wheelchair Ramp & Entrance Walkthrough',
+                description: 'Shows the Pune OPD gate, ramp slope, and doorway step-free approach.',
+                channelTitle: 'Accessible Pune',
+                publishedAt: '2026-08-10T00:00:00Z',
+              },
+            },
+          ],
+        }),
+        { status: 200 },
+      ),
+    );
+
+    const res = await discoverPublicWalkthroughVideos(UNAUDITED_PLACE, {
+      fetchImpl: ytFetch,
+      apiKey: 'fake-yt-key',
+      now: FIXED_NOW,
+    });
+
+    expect(res.status).toBe('available');
+    expect(res.filteredOutCount).toBe(1);
+    expect(res.items).toHaveLength(2);
+    // Entrance/accessibility video ranked FIRST
+    expect(res.items[0]?.videoId).toBe('ccccccccccc');
+    expect(res.items[0]?.relevanceTier).toBe('entrance_focused');
+    expect(res.items[0]?.isOutdated).toBe(false);
+    expect(res.items[0]?.provenance.provenanceClass).toBe('EXTERNAL_YOUTUBE_VIDEO');
+    // General tour ranked SECOND with explicit caveat AND outdated warning
+    expect(res.items[1]?.videoId).toBe('bbbbbbbbbbb');
+    expect(res.items[1]?.relevanceTier).toBe('general_tour');
+    expect(res.items[1]?.isOutdated).toBe(true);
+    expect((res.items[1]?.ageMonths ?? 0)).toBeGreaterThan(36);
+    expect(
+      res.items[1]?.provenance.limitations.some((l) => l.includes('never assume this proves entrance accessibility')),
+    ).toBe(true);
+    expect(
+      res.items[1]?.provenance.limitations.some((l) => l.includes('Published over 36 months ago')),
+    ).toBe(true);
+  });
+
+  it('returns no_coverage when YouTube API returns empty list or only irrelevant videos', async () => {
+    const emptyFetch = vi.fn<typeof fetch>(async () =>
+      new Response(JSON.stringify({ items: [] }), { status: 200 }),
+    );
+    const emptyRes = await discoverPublicWalkthroughVideos(UNAUDITED_PLACE, {
+      fetchImpl: emptyFetch,
+      apiKey: 'fake-yt-key',
+      now: FIXED_NOW,
+    });
+    expect(emptyRes.status).toBe('no_coverage');
+    expect(emptyRes.items).toHaveLength(0);
+
+    const offTopicFetch = vi.fn<typeof fetch>(async () =>
+      new Response(
+        JSON.stringify({
+          items: [
+            {
+              id: { videoId: 'ddddddddddd' },
+              snippet: {
+                title: 'Cricket Match Highlights',
+                description: 'Unrelated sports clip',
+                channelTitle: 'Sports TV',
+              },
+            },
+          ],
+        }),
+        { status: 200 },
+      ),
+    );
+    const offTopicRes = await discoverPublicWalkthroughVideos(UNAUDITED_PLACE, {
+      fetchImpl: offTopicFetch,
+      apiKey: 'fake-yt-key',
+      now: FIXED_NOW,
+    });
+    expect(offTopicRes.status).toBe('no_coverage');
+    expect(offTopicRes.items).toHaveLength(0);
+    expect(offTopicRes.filteredOutCount).toBe(1);
+  });
+
+  it('handles YouTube 500/network errors and Street View 503/network errors gracefully', async () => {
+    const yt500 = vi.fn<typeof fetch>(async () => new Response('Server error', { status: 500 }));
+    const r500 = await discoverPublicWalkthroughVideos(UNAUDITED_PLACE, {
+      fetchImpl: yt500,
+      apiKey: 'fake-yt-key',
+      now: FIXED_NOW,
+    });
+    expect(r500.status).toBe('error');
+    expect(r500.items).toHaveLength(0);
+
+    const ytNet = vi.fn<typeof fetch>(async () => {
+      throw new Error('ECONNRESET');
+    });
+    const rNet = await discoverPublicWalkthroughVideos(UNAUDITED_PLACE, {
+      fetchImpl: ytNet,
+      apiKey: 'fake-yt-key',
+      now: FIXED_NOW,
+    });
+    expect(rNet.status).toBe('error');
+
+    const svFail = vi.fn<typeof fetch>(async () => new Response('Service down', { status: 503 }));
+    const svRes = await discoverStreetViewMetadata(
+      [{ label: 'Gate', location: UNAUDITED_PLACE.location }],
+      { fetchImpl: svFail, apiKey: 'fake-maps-key', now: FIXED_NOW },
+    );
+    expect(svRes.status).toBe('error');
+    expect(svRes.points[0]?.provenance.provenanceClass).toBe('STREET_VIEW_IMAGERY');
+  });
+
+  it('enforces 6-class evidence provenance isolation and keeps unaudited place with no Google flags strictly unknown', async () => {
+    const barePlace: Place = {
+      placeId: 'ChIJ_bare_unknown_place',
+      name: 'Silent Corner Clinic',
+      formattedAddress: 'Baner, Pune, Maharashtra 411045',
+      location: { lat: 18.559, lng: 73.786 },
+      googleAccessibilityOptions: {},
+      updatedAt: '2026-12-01T00:00:00.000Z',
+    };
+    await storage.repo.upsertPlace(barePlace);
+
+    const discovery = await buildVisualAccessDiscovery(
+      {
+        place: barePlace,
+        hasVerifiedAudit: false,
+        googleSupplement: null,
+      },
+      {
+        fetchImpl: vi.fn<typeof fetch>(async (url) => {
+          const u = String(url);
+          if (u.includes('streetview/metadata')) {
+            return new Response(
+              JSON.stringify({
+                status: 'OK',
+                pano_id: 'pano_iso_1',
+                date: '2023-01', // outdated > 24 months
+                copyright: '© Google',
+                location: { lat: 18.5591, lng: 73.7861 },
+              }),
+              { status: 200 },
+            );
+          }
+          if (u.includes('youtube/v3/search')) {
+            return new Response(
+              JSON.stringify({
+                items: [
+                  {
+                    id: { videoId: 'eeeeeeeeeee' },
+                    snippet: {
+                      title: 'Silent Corner Clinic Entrance Walkthrough',
+                      channelTitle: 'Local Guide',
+                      publishedAt: '2026-11-01T00:00:00Z',
+                    },
+                  },
+                ],
+              }),
+              { status: 200 },
+            );
+          }
+          return new Response(JSON.stringify({ id: barePlace.placeId, photos: [] }), { status: 200 });
+        }),
+        mapsApiKey: 'fake-maps-key',
+        youtubeApiKey: 'fake-yt-key',
+        now: FIXED_NOW,
+      },
+    );
+
+    expect(VisualAccessDiscoveryResponseSchema.safeParse(discovery).success).toBe(true);
+    expect(discovery.placesInfo?.provenanceClass).toBe('UNKNOWN');
+    expect(discovery.streetView.points[0]?.provenance.provenanceClass).toBe('STREET_VIEW_IMAGERY');
+    expect(discovery.streetView.points[0]?.isOutdated).toBe(true);
+    expect(discovery.publicVideos.items[0]?.provenance.provenanceClass).toBe('EXTERNAL_YOUTUBE_VIDEO');
+
+    // Verify no audit or entrance was fabricated in storage
+    expect(await storage.repo.listEntrancesByPlace(barePlace.placeId)).toHaveLength(0);
+    const app = await buildServer({ dataDir: tmpDir, serveStatic: false });
+    const summaryRes = await app.inject({
+      method: 'GET',
+      url: `/api/places/${barePlace.placeId}/summary`,
+    });
+    expect(summaryRes.statusCode).toBe(200);
+    expect(summaryRes.json().overallVerdict.status).toBe('unknown');
     await app.close();
   }, 15_000);
 });

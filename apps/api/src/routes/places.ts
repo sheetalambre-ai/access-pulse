@@ -147,6 +147,7 @@ export const placesRoutes =
             place,
             hasVerifiedAudit,
             approachPoints,
+            googleSupplement: googleSuppResult?.supplement ?? null,
           },
           { now, logger: req.log },
         );
@@ -245,49 +246,18 @@ export const placesRoutes =
             }
           : place;
 
-        const hasNegativeLivePulse = placePulses.some(
-          (p) =>
-            p.status === 'blocked_temporarily' ||
-            p.status === 'lift_out' ||
-            p.status === 'hazard_new',
-        );
-        const wheelchairProfile =
-          profile.preset === 'manual_wheelchair' ||
-          profile.preset === 'power_wheelchair' ||
-          profile.preset === 'walker_crutches' ||
-          profile.preset === 'elderly_fatigue';
-        const googleEntranceFlag =
-          effectivePlace.googleAccessibilityOptions?.wheelchairAccessibleEntrance;
-
-        const fallbackVerdict: PlaceSummaryResponse['overallVerdict'] =
-          !hasConfirmedAudit && !hasNegativeLivePulse && wheelchairProfile && googleEntranceFlag === true
-            ? {
-                status: 'usable',
-                oneLineReason:
-                  'Google Places suggests a wheelchair-accessible entrance (treated as verified), but there is no latest entrance video yet — an uploaded video overrides this if barriers exist.',
-                decidingFindings: [],
-                isStale: false,
-                daysSinceChecked: null,
-                checkedAt: null,
-              }
-            : !hasConfirmedAudit && wheelchairProfile && googleEntranceFlag === false
-              ? {
-                  status: 'not_usable',
-                  oneLineReason:
-                    'Google Places suggests no wheelchair-accessible entrance, and there is no latest entrance video yet.',
-                  decidingFindings: [],
-                  isStale: false,
-                  daysSinceChecked: null,
-                  checkedAt: null,
-                }
-              : {
-                  status: 'unknown',
-                  oneLineReason: 'No entrances checked yet for this place.',
-                  decidingFindings: [],
-                  isStale: false,
-                  daysSinceChecked: null,
-                  checkedAt: null,
-                };
+        // Strict safety rule: external Google Places attributes must NEVER produce a
+        // positive (usable / usable_with_help) or negative accessibility verdict without
+        // a human-reviewed AccessPulse entrance audit.
+        const fallbackVerdict: PlaceSummaryResponse['overallVerdict'] = {
+          status: 'unknown',
+          oneLineReason:
+            'No verified entrance audit available. External information cannot confirm route accessibility.',
+          decidingFindings: [],
+          isStale: false,
+          daysSinceChecked: null,
+          checkedAt: null,
+        };
 
         const response: PlaceSummaryResponse = {
           place: effectivePlace,

@@ -1,0 +1,80 @@
+{
+  "scenarioId": "syn_09_temple_steps_side_ramp",
+  "provenance": "synthetic_demo",
+  "isSyntheticSimulation": true,
+  "buildingType": "temple",
+  "buildingTypeLabel": "Temple",
+  "fictionalPlaceTitle": "Simulated Stone Courtyard Temple (Fictional)",
+  "intendedVisualConditions": "Warm morning sunlight at a carved basalt courtyard gate opening to central stone steps with a separate smooth side ramp and steel handrail on the right.",
+  "durationSeconds": 60,
+  "videoFilename": "syn_09_temple_steps_side_ramp_synthetic.mp4",
+  "videoUrl": "/media/synthetic/syn_09_temple_steps_side_ramp_synthetic.mp4",
+  "thumbnailUrl": "/media/synthetic/thumbs/syn_09_temple_steps_side_ramp_01.jpg",
+  "routeSummary": "Fictional walkthrough from a cobbled street through an arched courtyard gate showing central carved stone steps bypassed by a separate right-hand side ramp with handrail leading to the inner pavilion.",
+  "timestamps": [
+    {
+      "start": "00:00",
+      "end": "00:19",
+      "feature": "Cobbled drop-off & arch",
+      "description": "Cobbled street drop-off facing the carved stone courtyard arch."
+    },
+    {
+      "start": "00:20",
+      "end": "00:39",
+      "feature": "Central steps + side ramp",
+      "description": "Wide carved stone steps sit in the center, bypassed by a separate side ramp with steel handrail on the right."
+    },
+    {
+      "start": "00:40",
+      "end": "00:59",
+      "feature": "Upper granite landing",
+      "description": "Top of the side ramp opens across a smooth granite landing toward the inner carved pavilion."
+    }
+  ],
+  "positives": [
+    "ramp_present",
+    "handrail_present"
+  ],
+  "expectedObservations": [
+    {
+      "findingId": "syn_fnd_09_1",
+      "auditId": "syn_09_temple_steps_side_ramp",
+      "type": "steps",
+      "start": "00:20",
+      "end": "00:38",
+      "startSeconds": 20,
+      "severity": 4,
+      "confidence": "high",
+      "description": "Central courtyard approach has carved stone steps; a separate concrete side ramp with a steel handrail bypasses them on the right.",
+      "alternativesSeen": [
+        "Separate concrete side ramp with painted steel handrail bypassing the central steps on the right"
+      ],
+      "framePath": "thumbs/syn_09_temple_steps_side_ramp_02.jpg",
+      "frameUrl": "/media/synthetic/thumbs/syn_09_temple_steps_side_ramp_02.jpg",
+      "contributorVerdict": "pending",
+      "provenance": "synthetic_demo"
+    }
+  ],
+  "unobservableProperties": [
+    "Exact side-ramp gradient ratio and clear width",
+    "Footwear-removal seating or indoor mobility-aid policies",
+    "Inner sanctum threshold height beyond the pavilion door"
+  ],
+  "matchCategories": [
+    "temple",
+    "religious",
+    "shrine",
+    "worship",
+    "heritage"
+  ],
+  "matchKeywords": [
+    "temple",
+    "mandir",
+    "heritage",
+    "steps",
+    "side ramp",
+    "handrail",
+    "courtyard"
+  ],
+  "disclaimer": "Synthetic AI-generated simulation video for software testing and model evaluation only. Not a recording of a real building and never published as a real accessibility audit."
+}

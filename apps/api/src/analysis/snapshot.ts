@@ -84,6 +84,7 @@ function buildSnapshotProvenance(retrievedAt: string, extraLimitations: string[]
   ).slice(0, 6);
   return {
     sourceType: 'user_camera_assist',
+    provenanceClass: 'COMMUNITY_REPORT',
     sourceName: 'Gemini Camera Assist (user photo)',
     retrievedAt,
     attributions: [{ displayName: 'User-provided photograph analyzed by Gemini' }],

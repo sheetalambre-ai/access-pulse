@@ -43,6 +43,7 @@ COPY --from=builder /app/apps/api/dist ./apps/api/dist
 COPY --from=builder /app/apps/web/dist ./apps/web/dist
 COPY --from=builder /app/fixtures ./fixtures
 COPY --from=builder /app/prompts ./prompts
+COPY synthetic-dataset ./synthetic-dataset
 
 EXPOSE 8080
 CMD ["node", "apps/api/dist/server.js"]

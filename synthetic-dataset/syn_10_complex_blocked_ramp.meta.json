@@ -1,0 +1,79 @@
+{
+  "scenarioId": "syn_10_complex_blocked_ramp",
+  "provenance": "synthetic_demo",
+  "isSyntheticSimulation": true,
+  "buildingType": "shopping_complex",
+  "buildingTypeLabel": "Shopping Complex",
+  "fictionalPlaceTitle": "Simulated Neighbourhood Arcade (Fictional)",
+  "intendedVisualConditions": "Beige-and-blue tiled shopping complex whose concrete entrance ramp with stainless rails is temporarily blocked at the base by parked two-wheelers and stacked blue delivery crates.",
+  "durationSeconds": 60,
+  "videoFilename": "syn_10_complex_blocked_ramp_synthetic.mp4",
+  "videoUrl": "/media/synthetic/syn_10_complex_blocked_ramp_synthetic.mp4",
+  "thumbnailUrl": "/media/synthetic/thumbs/syn_10_complex_blocked_ramp_01.jpg",
+  "routeSummary": "Fictional walkthrough from an asphalt parking driveway up to a concrete entrance ramp temporarily obstructed by parked scooters and stacked plastic delivery crates.",
+  "timestamps": [
+    {
+      "start": "00:00",
+      "end": "00:19",
+      "feature": "Parking driveway",
+      "description": "Asphalt driveway approaching the tiled arcade facade and entrance ramp."
+    },
+    {
+      "start": "00:20",
+      "end": "00:39",
+      "feature": "Blocked access ramp",
+      "description": "Two parked scooters and stacked blue plastic delivery crates block the bottom half of the stainless-rail ramp."
+    },
+    {
+      "start": "00:40",
+      "end": "00:59",
+      "feature": "Arcade glass entrance",
+      "description": "Frameless double glass entrance doors inside the recessed corridor porch."
+    }
+  ],
+  "positives": [
+    "ramp_present",
+    "handrail_present"
+  ],
+  "expectedObservations": [
+    {
+      "findingId": "syn_fnd_10_1",
+      "auditId": "syn_10_complex_blocked_ramp",
+      "type": "ramp_obstructed",
+      "start": "00:20",
+      "end": "00:39",
+      "startSeconds": 20,
+      "severity": 5,
+      "confidence": "high",
+      "description": "Concrete entrance ramp is temporarily blocked across its lower section by parked scooters and stacked delivery crates.",
+      "alternativesSeen": [],
+      "framePath": "thumbs/syn_10_complex_blocked_ramp_02.jpg",
+      "frameUrl": "/media/synthetic/thumbs/syn_10_complex_blocked_ramp_02.jpg",
+      "contributorVerdict": "pending",
+      "provenance": "synthetic_demo"
+    }
+  ],
+  "unobservableProperties": [
+    "How frequently deliveries or parking block this ramp (check Live Pulse for current status)",
+    "Exact ramp gradient once obstructions are removed",
+    "Shopfront interior aisle widths and restroom facilities"
+  ],
+  "matchCategories": [
+    "shopping_complex",
+    "shopping",
+    "mall",
+    "market",
+    "retail",
+    "restaurant"
+  ],
+  "matchKeywords": [
+    "shopping complex",
+    "blocked ramp",
+    "scooter",
+    "obstruction",
+    "temporary",
+    "crates",
+    "pulse"
+  ],
+  "disclaimer": "Synthetic AI-generated simulation video for software testing and model evaluation only. Not a recording of a real building and never published as a real accessibility audit."
+}

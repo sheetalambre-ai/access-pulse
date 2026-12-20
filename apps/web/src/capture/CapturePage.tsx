@@ -25,9 +25,11 @@ import type { ArrivalMode, Place } from '@accesspulse/shared';
 import { createAudit, getAudit, searchPlaces } from '../lib/api';
 import { useAuth } from '../lib/auth-context';
 import { useAnnouncer } from '../lib/live-region';
+import { playRecordStartCue, playRecordStopCue } from '../lib/sound-cues';
 import { BigButton } from '../components/BigButton';
 import { StatusCard } from '../components/StatusCard';
 import { VideoProcessingProgress } from '../components/VideoProcessingProgress';
+import { AuditStageStepper } from '../components/AuditStageStepper';
 import {
   ARRIVAL_MODE_OPTIONS,
   GUIDED_CAPTURE_STEPS,
@@ -332,6 +334,7 @@ export function CapturePage() {
   const stopVideoRecording = useCallback(() => {
     clearCountdownTimer();
     if (videoRecorderRef.current && videoRecorderRef.current.state !== 'inactive') {
+      playRecordStopCue();
       try {
         videoRecorderRef.current.stop();
       } catch {
@@ -409,6 +412,7 @@ export function CapturePage() {
     setRemainingSeconds(MAX_RECORDING_SECONDS);
     setIsRecording(true);
     recorder.start(1000);
+    playRecordStartCue();
     announce(`Recording started. Maximum ${MAX_RECORDING_SECONDS} seconds.`);
 
     let announced30 = false;
@@ -467,6 +471,7 @@ export function CapturePage() {
 
   const stopVoiceRecording = useCallback(() => {
     if (audioRecorderRef.current && audioRecorderRef.current.state !== 'inactive') {
+      playRecordStopCue();
       try {
         audioRecorderRef.current.stop();
       } catch {
@@ -539,6 +544,7 @@ export function CapturePage() {
       setVoiceSeconds(0);
       setVoiceRecording(true);
       recorder.start();
+      playRecordStartCue();
       announce('Recording optional voice note.');
 
       audioTimerRef.current = window.setInterval(() => {
@@ -725,6 +731,8 @@ export function CapturePage() {
           Film a 60–90 second walk from the drop-off point to the entrance door so travellers get timestamped, profile-specific proof.
         </p>
       </header>
+
+      <AuditStageStepper activeStage={capturedClip ? 2 : 1} />
 
       {submission.phase === 'failed' && (
         <div role="alert">

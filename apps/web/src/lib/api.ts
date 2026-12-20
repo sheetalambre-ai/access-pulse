@@ -26,6 +26,10 @@ import {
   type GeoPoint,
   type ProfilePresetId,
   type ScenarioDiscoveryResponse,
+  type SyntheticBuildingType,
+  type SyntheticDemoEvaluationResponse,
+  type SyntheticDemoMetadata,
+  type ContributorVerdict,
 } from '@accesspulse/shared';
 
 const BASE = (import.meta.env.VITE_API_BASE_URL as string | undefined) ?? '';
@@ -537,4 +541,74 @@ export function getHealth(): Promise<{
   configured: { geminiKey: boolean; mapsKey: boolean };
 }> {
   return fetchJson('/api/health');
+}
+
+/* =====================================================================
+ * Synthetic Demo Library (STRICTLY ISOLATED — NEVER REAL AUDITS)
+ * ===================================================================== */
+
+export function listSyntheticDemos(params?: {
+  buildingType?: SyntheticBuildingType;
+  q?: string;
+}): Promise<{
+  provenance: 'synthetic_demo';
+  isSyntheticSimulation: true;
+  notice: string;
+  demos: SyntheticDemoMetadata[];
+  total: number;
+}> {
+  const qs = new URLSearchParams();
+  if (params?.buildingType) qs.set('buildingType', params.buildingType);
+  if (params?.q) qs.set('q', params.q);
+  const s = qs.toString();
+  return fetchJson(`/api/synthetic-demos${s ? `?${s}` : ''}`);
+}
+
+export function matchSyntheticDemos(params: {
+  category?: string;
+  q?: string;
+  limit?: number;
+}): Promise<{
+  provenance: 'synthetic_demo';
+  isSyntheticSimulation: true;
+  matches: SyntheticDemoMetadata[];
+}> {
+  const qs = new URLSearchParams();
+  if (params.category) qs.set('category', params.category);
+  if (params.q) qs.set('q', params.q);
+  if (params.limit) qs.set('limit', String(params.limit));
+  const s = qs.toString();
+  return fetchJson(`/api/synthetic-demos/match${s ? `?${s}` : ''}`);
+}
+
+export function getSyntheticDemo(
+  scenarioId: string,
+  profile: MobilityProfile,
+): Promise<SyntheticDemoEvaluationResponse> {
+  const encoded = encodeURIComponent(encodeProfileQuery(profile));
+  return fetchJson<SyntheticDemoEvaluationResponse>(
+    `/api/synthetic-demos/${encodeURIComponent(scenarioId)}?profile=${encoded}`,
+  );
+}
+
+export function simulateSyntheticReview(
+  scenarioId: string,
+  payload: {
+    profile: MobilityProfile;
+    overrides: Array<{
+      findingId: string;
+      verdict: ContributorVerdict;
+      description?: string;
+      severity?: number;
+    }>;
+  },
+): Promise<SyntheticDemoEvaluationResponse> {
+  return fetchJson<SyntheticDemoEvaluationResponse>(
+    `/api/synthetic-demos/${encodeURIComponent(scenarioId)}/simulate-review`,
+    {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload),
+    },
+  );
 }

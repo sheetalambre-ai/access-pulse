@@ -32,7 +32,7 @@ export function BigButton({
   return (
     <button
       type={type}
-      className={`inline-flex min-h-[52px] min-w-[48px] items-center justify-center gap-2.5 rounded-full border px-6 py-3 text-sm sm:text-base leading-tight transition-all active:scale-[0.99] disabled:cursor-not-allowed disabled:opacity-50 ${VARIANT_CLASSES[variant]} ${fullWidth ? 'w-full' : ''} ${className}`}
+      className={`ap-btn-interactive inline-flex min-h-[52px] min-w-[48px] items-center justify-center gap-2.5 rounded-full border px-6 py-3 text-sm sm:text-base leading-tight disabled:cursor-not-allowed disabled:opacity-50 ${VARIANT_CLASSES[variant]} ${fullWidth ? 'w-full' : ''} ${className}`}
       {...props}
     >
       {icon && <span aria-hidden="true">{icon}</span>}

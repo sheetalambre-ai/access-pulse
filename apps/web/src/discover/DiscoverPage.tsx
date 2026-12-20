@@ -14,6 +14,7 @@ import {
   List as ListIcon,
   MapPin,
   Phone,
+  Radio,
   ShieldAlert,
   ShieldCheck,
   Sparkles,
@@ -44,6 +45,8 @@ import { useAnnouncer } from '../lib/live-region';
 import { getGoogleMaps, loadGoogleMaps } from '../maps/googleMapsLoader';
 import { ProfileQuickBar } from '../components/ProfileQuickBar';
 import { AssistanceRequestModal } from '../components/AssistanceRequestModal';
+import { PageHeader } from '../components/PageHeader';
+import { LoadingSkeleton } from '../components/LoadingSkeleton';
 
 const STARTER_SCENARIOS = [
   'Find hospitals near me suitable for a manual wheelchair',
@@ -339,6 +342,7 @@ export function DiscoverPage() {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [classFilter, setClassFilter] = useState<DiscoveryResultClassification | 'all'>('all');
+  const [sourceFilter, setSourceFilter] = useState<'all' | 'verified' | 'google' | 'needs_verification'>('all');
   const [selectedPlaceId, setSelectedPlaceId] = useState<string | null>(null);
   const [mobileView, setMobileView] = useState<'list' | 'map'>('list');
 
@@ -380,6 +384,7 @@ export function DiscoverPage() {
         });
         setResponse(res);
         setClassFilter('all');
+        setSourceFilter('all');
         setSelectedPlaceId(res.results[0]?.place.placeId ?? null);
         announce(
           `Found ${res.totalCandidates} ${res.scenario.categoryLabel.toLowerCase()}: ${res.confirmedCount} confirmed match, ${res.partialCount} partial match.`,
@@ -451,9 +456,20 @@ export function DiscoverPage() {
 
   const filteredResults = useMemo(() => {
     const list = response?.results ?? [];
-    if (classFilter === 'all') return list;
-    return list.filter((r) => r.classification === classFilter);
-  }, [classFilter, response]);
+    return list.filter((r) => {
+      if (classFilter !== 'all' && r.classification !== classFilter) return false;
+      if (sourceFilter === 'verified') {
+        return Boolean(r.evidenceTimestamps.verifiedAuditAt);
+      }
+      if (sourceFilter === 'google') {
+        return r.allAttributes.some((a) => a.sourceType === 'google_places');
+      }
+      if (sourceFilter === 'needs_verification') {
+        return !r.evidenceTimestamps.verifiedAuditAt;
+      }
+      return true;
+    });
+  }, [classFilter, sourceFilter, response]);
 
   const openAssistanceForPlace = (r: DiscoveryPlaceResult) => {
     const missing = r.missingOrUnverifiedAttributes.map((a) => a.key);
@@ -487,24 +503,17 @@ export function DiscoverPage() {
 
   return (
     <div className="space-y-6 pb-8">
-      {/* Hero */}
-      <header className="space-y-3">
-        <div className="flex flex-wrap items-center gap-2">
-          <span className="inline-flex items-center gap-1.5 rounded-full border border-[var(--ap-primary)]/25 bg-[var(--ap-primary-soft)] px-3 py-1 text-xs font-bold text-[var(--ap-primary)]">
-            <Compass className="h-3.5 w-3.5" aria-hidden="true" />
-            <span>Scenario-Based Discovery</span>
-          </span>
+      <PageHeader
+        eyebrow="Scenario-Based Discovery"
+        eyebrowIcon={<Compass className="h-3.5 w-3.5" />}
+        title="Find places that match your needs"
+        subtitle="Describe where you want to go and what accessibility features matter. Results combine AccessPulse verified audits, live Pulse check-ins, and Google Places data — clearly separating proof from unknowns."
+        metaBadges={
           <span className="rounded-full border border-[var(--ap-border)] bg-[var(--ap-surface)] px-3 py-1 text-xs font-semibold text-[var(--ap-text-secondary)]">
             Evidence-ranked · Never by star ratings
           </span>
-        </div>
-        <h1 className="text-2xl font-extrabold tracking-tight sm:text-3xl lg:text-4xl">
-          Find places that match your needs
-        </h1>
-        <p className="max-w-3xl text-sm text-[var(--ap-text-secondary)] sm:text-base">
-          Describe where you want to go and what accessibility features matter. Results combine AccessPulse verified audits, live Pulse check-ins, and Google Places data — clearly separating proof from unknowns.
-        </p>
-      </header>
+        }
+      />
 
       {/* Scenario Input & Controls */}
       <section aria-label="Accessibility scenario search" className="ap-card space-y-4 p-4 sm:p-6">
@@ -621,6 +630,10 @@ export function DiscoverPage() {
         </div>
       )}
 
+      {loading && !response && (
+        <LoadingSkeleton variant="discover" label="Searching accessible destinations…" />
+      )}
+
       {/* Results Area */}
       {response && (
         <section aria-labelledby="discover-results-heading" className="space-y-4">
@@ -672,31 +685,61 @@ export function DiscoverPage() {
             <p>{response.safetyDisclaimer}</p>
           </div>
 
-          {/* Classification Filter Bar */}
-          <div className="flex flex-wrap gap-2" role="group" aria-label="Filter results by match classification">
-            {(
-              [
-                ['all', `All (${response.totalCandidates})`],
-                ['confirmed_match', `Confirmed Match (${response.confirmedCount})`],
-                ['partial_match', `Partial Match (${response.partialCount})`],
-                ['unknown', `Unknown (${response.unknownCount})`],
-                ['known_barrier', `Known Barrier (${response.knownBarrierCount})`],
-              ] as const
-            ).map(([key, label]) => (
-              <button
-                key={key}
-                type="button"
-                aria-pressed={classFilter === key}
-                onClick={() => setClassFilter(key)}
-                className={`inline-flex min-h-[48px] items-center rounded-full border px-3.5 text-xs font-bold transition-colors ${
-                  classFilter === key
-                    ? 'border-[var(--ap-primary)] bg-[var(--ap-primary)] text-[var(--ap-primary-fg)]'
-                    : 'border-[var(--ap-border-strong)] bg-[var(--ap-surface)] text-[var(--ap-text)] hover:border-[var(--ap-primary)]'
-                }`}
-              >
-                {label}
-              </button>
-            ))}
+          {/* Classification & Evidence Source Filter Bars */}
+          <div className="space-y-2.5">
+            <div className="flex flex-wrap gap-2" role="group" aria-label="Filter results by match classification">
+              {(
+                [
+                  ['all', `All (${response.totalCandidates})`],
+                  ['confirmed_match', `Confirmed Match (${response.confirmedCount})`],
+                  ['partial_match', `Partial Match (${response.partialCount})`],
+                  ['unknown', `Unknown (${response.unknownCount})`],
+                  ['known_barrier', `Known Barrier (${response.knownBarrierCount})`],
+                ] as const
+              ).map(([key, label]) => (
+                <button
+                  key={key}
+                  type="button"
+                  aria-pressed={classFilter === key}
+                  onClick={() => setClassFilter(key)}
+                  className={`ap-btn-interactive inline-flex min-h-[48px] items-center rounded-full border px-3.5 text-xs font-bold ${
+                    classFilter === key
+                      ? 'border-[var(--ap-primary)] bg-[var(--ap-primary)] text-[var(--ap-primary-fg)]'
+                      : 'border-[var(--ap-border-strong)] bg-[var(--ap-surface)] text-[var(--ap-text)] hover:border-[var(--ap-primary)]'
+                  }`}
+                >
+                  {label}
+                </button>
+              ))}
+            </div>
+
+            <div className="flex flex-wrap items-center gap-2" role="group" aria-label="Filter results by evidence source">
+              <span className="text-[11px] font-bold uppercase tracking-wider text-[var(--ap-text-muted)]">
+                Source:
+              </span>
+              {(
+                [
+                  ['all', 'All sources'],
+                  ['verified', 'Verified AccessPulse'],
+                  ['google', 'Google Places'],
+                  ['needs_verification', 'Needs verification'],
+                ] as const
+              ).map(([key, label]) => (
+                <button
+                  key={key}
+                  type="button"
+                  aria-pressed={sourceFilter === key}
+                  onClick={() => setSourceFilter(key)}
+                  className={`ap-btn-interactive inline-flex min-h-[48px] items-center rounded-full border px-3 text-xs font-semibold ${
+                    sourceFilter === key
+                      ? 'border-[var(--ap-primary)] bg-[var(--ap-primary-soft)] text-[var(--ap-primary)]'
+                      : 'border-[var(--ap-border)] bg-[var(--ap-surface)] text-[var(--ap-text-secondary)] hover:border-[var(--ap-primary)]'
+                  }`}
+                >
+                  {label}
+                </button>
+              ))}
+            </div>
           </div>
 
           {/* Prominent Request Assistance banner when no confirmed match exists */}
@@ -735,7 +778,7 @@ export function DiscoverPage() {
                   </p>
                 </div>
               ) : (
-                filteredResults.map((r) => {
+                filteredResults.map((r, idx) => {
                   const meta = CLASSIFICATION_META[r.classification];
                   const ClassIcon = meta.Icon;
                   const isSel = r.place.placeId === selectedPlaceId;
@@ -744,7 +787,8 @@ export function DiscoverPage() {
                       key={r.place.placeId}
                       data-testid={`discover-result-${r.classification}`}
                       onClick={() => setSelectedPlaceId(r.place.placeId)}
-                      className={`ap-card space-y-3.5 p-4 sm:p-5 ${
+                      style={{ ['--stagger-index' as string]: idx }}
+                      className={`ap-card ap-card-interactive ap-stagger-item space-y-3.5 p-4 sm:p-5 ${
                         isSel ? 'border-[var(--ap-primary)] ring-2 ring-[var(--ap-primary)]/20' : ''
                       }`}
                     >
@@ -830,12 +874,21 @@ export function DiscoverPage() {
                               e.stopPropagation();
                               openAssistanceForPlace(r);
                             }}
-                            className="inline-flex min-h-[48px] items-center gap-1.5 rounded-full border border-[var(--ap-border-strong)] bg-[var(--ap-surface)] px-4 text-xs font-bold text-[var(--ap-primary)] hover:border-[var(--ap-primary)]"
+                            className="ap-btn-interactive inline-flex min-h-[48px] items-center gap-1.5 rounded-full border border-[var(--ap-border-strong)] bg-[var(--ap-surface)] px-4 text-xs font-bold text-[var(--ap-primary)] hover:border-[var(--ap-primary)]"
                           >
                             <HandHelping className="h-4 w-4 shrink-0" aria-hidden="true" />
                             <span>Request verification</span>
                           </button>
                         )}
+
+                        <Link
+                          to={`/pulse?placeId=${encodeURIComponent(r.place.placeId)}`}
+                          onClick={(e) => e.stopPropagation()}
+                          className="ap-btn-interactive inline-flex min-h-[48px] items-center gap-1.5 rounded-full border border-[var(--ap-border)] bg-[var(--ap-surface)] px-3.5 text-xs font-semibold text-[var(--ap-text)] hover:border-[var(--ap-primary)]"
+                        >
+                          <Radio className="h-3.5 w-3.5 shrink-0 text-[var(--ap-primary)]" aria-hidden="true" />
+                          <span>Report Pulse</span>
+                        </Link>
 
                         {r.contact?.phoneNumber && (
                           <a

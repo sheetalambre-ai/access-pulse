@@ -256,8 +256,8 @@ describe('Scenario-Based Accessible Place Discovery & Assistance Requests', () =
       searchCenter: PUNE_CENTER,
       retrievedAt: NOW.toISOString(),
     });
-    expect(baselineResult.classification).toBe('confirmed_match');
-    expect(baselineResult.explanation).toContain('no latest entrance video yet');
+    expect(baselineResult.classification).toBe('partial_match');
+    expect(baselineResult.explanation).toContain('No verified entrance audit available');
 
     // Now suppose an uploaded & reviewed route video found steps blocking the entrance -> video ALWAYS wins!
     const blockingAudit: Audit = {

@@ -28,6 +28,7 @@ import { VerdictBanner } from '../components/VerdictBanner';
 import { LoadingSkeleton } from '../components/LoadingSkeleton';
 import { ProfileQuickBar } from '../components/ProfileQuickBar';
 import { DriverHandoffCard } from '../components/DriverHandoffCard';
+import { AuditStageStepper } from '../components/AuditStageStepper';
 import { AccessPulsePanel } from '../components/AccessPulsePanel';
 import { LatestAvailableInfoCard } from '../components/LatestAvailableInfoCard';
 import { IMPACT_STYLES, POSITIVE_META } from './evidenceUtils';
@@ -296,6 +297,8 @@ export function EvidencePage() {
           </p>
         )}
       </header>
+
+      {data.audit && <AuditStageStepper activeStage={5} compact />}
 
       {/* Instant Profile Switcher */}
       <ProfileQuickBar

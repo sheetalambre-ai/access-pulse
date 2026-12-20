@@ -1,0 +1,96 @@
+{
+  "scenarioId": "syn_07_college_steep_ramp",
+  "provenance": "synthetic_demo",
+  "isSyntheticSimulation": true,
+  "buildingType": "college",
+  "buildingTypeLabel": "College",
+  "fictionalPlaceTitle": "Simulated Academic Block (Fictional)",
+  "intendedVisualConditions": "Red-brick and cream-plaster campus wing featuring a visibly steep, narrow raw-concrete ramp rising to a veranda landing with bare open edges and no handrails.",
+  "durationSeconds": 60,
+  "videoFilename": "syn_07_college_steep_ramp_synthetic.mp4",
+  "videoUrl": "/media/synthetic/syn_07_college_steep_ramp_synthetic.mp4",
+  "thumbnailUrl": "/media/synthetic/thumbs/syn_07_college_steep_ramp_01.jpg",
+  "routeSummary": "Fictional walkthrough from a shaded campus driveway up a visibly steep concrete ramp lacking side handrails or edge kerbs to reach the double teakwood academic doors.",
+  "timestamps": [
+    {
+      "start": "00:00",
+      "end": "00:19",
+      "feature": "Campus driveway",
+      "description": "Shaded paved driveway approaching the brick-and-plaster academic wing under neem trees."
+    },
+    {
+      "start": "00:20",
+      "end": "00:39",
+      "feature": "Steep ramp, no handrails",
+      "description": "Narrow raw-concrete ramp ascends sharply with bare open sides and zero handrails."
+    },
+    {
+      "start": "00:40",
+      "end": "00:59",
+      "feature": "Veranda & teakwood doors",
+      "description": "Top veranda landing facing plain double teakwood-and-glass entrance doors."
+    }
+  ],
+  "positives": [],
+  "expectedObservations": [
+    {
+      "findingId": "syn_fnd_07_1",
+      "auditId": "syn_07_college_steep_ramp",
+      "type": "steep_ramp",
+      "start": "00:20",
+      "end": "00:39",
+      "startSeconds": 20,
+      "severity": 5,
+      "confidence": "medium",
+      "description": "Concrete ramp appears visibly steeper than comfortable self-propulsion slope and needs clinometer measurement.",
+      "estimate": {
+        "quantity": "ramp_slope",
+        "value": 18,
+        "basis": "Unverified visual slope estimate from ground-to-veranda rise (synthetic simulation)",
+        "isMeasured": false
+      },
+      "alternativesSeen": [],
+      "framePath": "thumbs/syn_07_college_steep_ramp_02.jpg",
+      "frameUrl": "/media/synthetic/thumbs/syn_07_college_steep_ramp_02.jpg",
+      "contributorVerdict": "pending",
+      "provenance": "synthetic_demo"
+    },
+    {
+      "findingId": "syn_fnd_07_2",
+      "auditId": "syn_07_college_steep_ramp",
+      "type": "no_handrail",
+      "start": "00:22",
+      "end": "00:38",
+      "startSeconds": 22,
+      "severity": 4,
+      "confidence": "high",
+      "description": "Ramp has bare open edges with no handrails on either side, creating roll-off and balance hazards.",
+      "alternativesSeen": [],
+      "framePath": "thumbs/syn_07_college_steep_ramp_02.jpg",
+      "frameUrl": "/media/synthetic/thumbs/syn_07_college_steep_ramp_02.jpg",
+      "contributorVerdict": "pending",
+      "provenance": "synthetic_demo"
+    }
+  ],
+  "unobservableProperties": [
+    "Exact ramp gradient angle in degrees or rise-over-run ratio",
+    "Exact ramp clear width between bare edges",
+    "Doorway threshold lip height and classroom/elevator access inside"
+  ],
+  "matchCategories": [
+    "college",
+    "university",
+    "school",
+    "education",
+    "library"
+  ],
+  "matchKeywords": [
+    "college",
+    "university",
+    "school",
+    "campus",
+    "steep ramp",
+    "missing handrail"
+  ],
+  "disclaimer": "Synthetic AI-generated simulation video for software testing and model evaluation only. Not a recording of a real building and never published as a real accessibility audit."
+}

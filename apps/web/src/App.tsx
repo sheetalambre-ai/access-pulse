@@ -16,6 +16,18 @@ const OnboardingPage = lazy(() =>
 const DiscoverPage = lazy(() =>
   import('./discover/DiscoverPage').then((m) => ({ default: m.DiscoverPage })),
 );
+const MapExplorerPage = lazy(() =>
+  import('./map/MapExplorerPage').then((m) => ({ default: m.MapExplorerPage })),
+);
+const LivePulsePage = lazy(() =>
+  import('./pulse/LivePulsePage').then((m) => ({ default: m.LivePulsePage })),
+);
+const AssistancePage = lazy(() =>
+  import('./assistance/AssistancePage').then((m) => ({ default: m.AssistancePage })),
+);
+const SyntheticDemoLibraryPage = lazy(() =>
+  import('./demo/SyntheticDemoLibraryPage').then((m) => ({ default: m.SyntheticDemoLibraryPage })),
+);
 const PlaceDetailPage = lazy(() =>
   import('./ask/PlaceDetailPage').then((m) => ({ default: m.PlaceDetailPage })),
 );
@@ -47,6 +59,10 @@ export function App() {
                         <Route path="/" element={<HomeAskPage />} />
                         <Route path="/ask" element={<Navigate to="/" replace />} />
                         <Route path="/discover" element={<DiscoverPage />} />
+                        <Route path="/map" element={<MapExplorerPage />} />
+                        <Route path="/pulse" element={<LivePulsePage />} />
+                        <Route path="/assistance" element={<AssistancePage />} />
+                        <Route path="/demos" element={<SyntheticDemoLibraryPage />} />
                         <Route path="/onboarding" element={<OnboardingPage />} />
                         <Route path="/places/:placeId" element={<PlaceDetailPage />} />
                         <Route path="/capture" element={<CapturePage />} />

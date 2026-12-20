@@ -1,0 +1,84 @@
+{
+  "scenarioId": "syn_02_hospital_ramp_handrails",
+  "provenance": "synthetic_demo",
+  "isSyntheticSimulation": true,
+  "buildingType": "hospital",
+  "buildingTypeLabel": "Hospital",
+  "fictionalPlaceTitle": "Simulated Outpatient Wing B (Fictional)",
+  "intendedVisualConditions": "Daylight outpatient clinic entrance with a flush kerb cut, wide brushed-concrete ramp with anti-slip grooves, continuous dual-height stainless handrails on both sides, and wide double glass doors.",
+  "durationSeconds": 60,
+  "videoFilename": "syn_02_hospital_ramp_handrails_synthetic.mp4",
+  "videoUrl": "/media/synthetic/syn_02_hospital_ramp_handrails_synthetic.mp4",
+  "thumbnailUrl": "/media/synthetic/thumbs/syn_02_hospital_ramp_handrails_01.jpg",
+  "routeSummary": "Fictional walkthrough from a level paved drop-off bay up a wide concrete ramp fitted with continuous dual-height stainless steel handrails on both sides onto a flat landing at double glass entrance doors.",
+  "timestamps": [
+    {
+      "start": "00:00",
+      "end": "00:19",
+      "feature": "Level drop-off & kerb cut",
+      "description": "Level asphalt and interlocking-paver drop-off bay with a flush kerb transition."
+    },
+    {
+      "start": "00:20",
+      "end": "00:39",
+      "feature": "Concrete ramp & handrails",
+      "description": "Wide brushed-concrete ramp with anti-slip grooves and continuous dual-height stainless handrails along both sides."
+    },
+    {
+      "start": "00:40",
+      "end": "00:59",
+      "feature": "Flat landing & glass doors",
+      "description": "Level tiled landing leading into double glass doors with push bars and a flush threshold."
+    }
+  ],
+  "positives": [
+    "ramp_present",
+    "handrail_present",
+    "level_entrance",
+    "wide_doorway",
+    "good_lighting"
+  ],
+  "expectedObservations": [
+    {
+      "findingId": "syn_fnd_02_1",
+      "auditId": "syn_02_hospital_ramp_handrails",
+      "type": "no_tactile",
+      "start": "00:04",
+      "end": "00:18",
+      "startSeconds": 4,
+      "severity": 2,
+      "confidence": "medium",
+      "description": "Tactile warning blisters are not clearly visible at the bottom transition of the ramp.",
+      "alternativesSeen": [
+        "Continuous dual-height stainless handrails on both sides of the concrete ramp"
+      ],
+      "framePath": "thumbs/syn_02_hospital_ramp_handrails_01.jpg",
+      "frameUrl": "/media/synthetic/thumbs/syn_02_hospital_ramp_handrails_01.jpg",
+      "contributorVerdict": "pending",
+      "provenance": "synthetic_demo"
+    }
+  ],
+  "unobservableProperties": [
+    "Exact ramp gradient percentage (cannot confirm <= 1:12 ratio from monocular video)",
+    "Exact clear width between handrails in centimetres",
+    "Door opening pull/push force in Newtons",
+    "Whether parking enforcement keeps the drop-off bay unobstructed during peak hours"
+  ],
+  "matchCategories": [
+    "hospital",
+    "clinic",
+    "medical",
+    "healthcare",
+    "pharmacy"
+  ],
+  "matchKeywords": [
+    "hospital",
+    "clinic",
+    "ramp",
+    "handrail",
+    "step-free",
+    "wheelchair",
+    "accessible"
+  ],
+  "disclaimer": "Synthetic AI-generated simulation video for software testing and model evaluation only. Not a recording of a real building and never published as a real accessibility audit."
+}

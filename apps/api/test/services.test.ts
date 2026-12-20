@@ -478,7 +478,7 @@ describe('AccessPulse Agent B services & storage adapters', () => {
       expect(res.answerText).toContain('Google Places');
       expect(res.answerText).toContain('wheelchair-accessible entrance');
       expect(res.answerText).toContain('not listed: accessible parking');
-      expect(res.answerText).toContain('no latest entrance video yet');
+      expect(res.answerText).toContain('No verified entrance audit available');
       expect(res.answerText).not.toContain('restroom');
     });
 

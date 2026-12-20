@@ -360,7 +360,7 @@ export function StreetViewInspector({ place, streetView }: StreetViewInspectorPr
               href={resolved?.sourceUrl || buildGoogleMapsExternalUrl(activePoint)}
               target="_blank"
               rel="noopener noreferrer"
-              className="inline-flex items-center gap-1 font-semibold text-[var(--ap-primary)] underline-offset-2 hover:underline"
+              className="inline-flex min-h-[48px] items-center gap-1 px-2 font-semibold text-[var(--ap-primary)] underline-offset-2 hover:underline"
             >
               <span>View on Google Maps</span>
               <ExternalLink className="h-3 w-3 shrink-0" aria-hidden="true" />

@@ -12,13 +12,17 @@ import {
   ShieldCheck,
   Video,
   HandHelping,
+  FlaskConical,
+  Globe,
+  ArrowUpRight,
 } from 'lucide-react';
 import {
   PROFILE_PRESETS,
   type LivePulseSummary,
   type PlaceSummaryResponse,
+  type SyntheticDemoMetadata,
 } from '@accesspulse/shared';
-import { getPlaceSummary } from '../lib/api';
+import { getPlaceSummary, matchSyntheticDemos } from '../lib/api';
 import { useProfile } from '../lib/profile-context';
 import { useI18n } from '../lib/i18n';
 import { useAnnouncer } from '../lib/live-region';
@@ -85,6 +89,8 @@ export function PlaceDetailPage() {
   const [askSheetOpen, setAskSheetOpen] = useState(false);
   const [assistanceModalOpen, setAssistanceModalOpen] = useState(false);
   const [selectedEntranceId, setSelectedEntranceId] = useState<string | null>(null);
+  const [evidenceTab, setEvidenceTab] = useState<'real' | 'external' | 'synthetic'>('real');
+  const [matchedDemos, setMatchedDemos] = useState<SyntheticDemoMetadata[]>([]);
 
   const askTriggerRef = useRef<HTMLButtonElement | null>(null);
   const closeSheetRef = useRef<HTMLButtonElement | null>(null);
@@ -131,6 +137,25 @@ export function PlaceDetailPage() {
   useEffect(() => {
     void fetchSummary();
   }, [fetchSummary]);
+
+  useEffect(() => {
+    if (!data?.place) return;
+    let active = true;
+    matchSyntheticDemos({
+      ...(data.place.category ? { category: data.place.category } : {}),
+      q: data.place.name,
+      limit: 3,
+    })
+      .then((res) => {
+        if (active) setMatchedDemos(res.matches);
+      })
+      .catch(() => {
+        if (active) setMatchedDemos([]);
+      });
+    return () => {
+      active = false;
+    };
+  }, [data?.place]);
 
   useEffect(() => {
     if (!askSheetOpen) return;
@@ -418,7 +443,144 @@ export function PlaceDetailPage() {
             />
           )}
 
-          {/* Entrances Directory */}
+          {/* 3-Way Evidence Source Switcher */}
+          <div
+            role="tablist"
+            aria-label="Evidence source view"
+            data-testid="evidence-source-switcher"
+            className="flex flex-wrap gap-2 rounded-2xl border border-[var(--ap-border)] bg-[var(--ap-surface-muted)]/60 p-1.5"
+          >
+            {(
+              [
+                {
+                  id: 'real' as const,
+                  label: 'Real-world evidence',
+                  testId: 'tab-real-evidence',
+                  Icon: ShieldCheck,
+                },
+                {
+                  id: 'external' as const,
+                  label: 'External information',
+                  testId: 'tab-external-info',
+                  Icon: Globe,
+                },
+                {
+                  id: 'synthetic' as const,
+                  label: 'Synthetic demonstrations',
+                  testId: 'tab-synthetic-demos',
+                  Icon: FlaskConical,
+                },
+              ]
+            ).map(({ id, label, testId, Icon }) => {
+              const active = evidenceTab === id;
+              return (
+                <button
+                  key={id}
+                  type="button"
+                  role="tab"
+                  aria-selected={active}
+                  data-testid={testId}
+                  onClick={() => setEvidenceTab(id)}
+                  className={`ap-btn-interactive inline-flex min-h-[48px] flex-1 items-center justify-center gap-1.5 rounded-xl px-3.5 text-xs font-bold sm:text-sm ${
+                    active
+                      ? 'bg-[var(--ap-surface)] text-[var(--ap-primary)] shadow-[var(--ap-shadow-xs)]'
+                      : 'text-[var(--ap-text-secondary)] hover:text-[var(--ap-text)]'
+                  }`}
+                >
+                  <Icon className="h-4 w-4 shrink-0" aria-hidden="true" />
+                  <span>{label}</span>
+                </button>
+              );
+            })}
+          </div>
+
+          {/* Synthetic Demonstrations Tab Panel */}
+          {evidenceTab === 'synthetic' && (
+            <section
+              role="tabpanel"
+              data-testid="synthetic-demos-panel"
+              aria-label="Simulated entrance demonstrations"
+              className="ap-card space-y-4 border-[var(--ap-help-border)]/70 p-4 sm:p-5"
+            >
+              <div className="space-y-1">
+                <p className="inline-flex items-center gap-1.5 rounded-full border border-[var(--ap-help-border)] bg-[var(--ap-help-bg)] px-2.5 py-0.5 text-[11px] font-bold text-[var(--ap-help-text)]">
+                  <FlaskConical className="h-3.5 w-3.5" aria-hidden="true" />
+                  <span>provenance: synthetic_demo · Fictional simulations</span>
+                </p>
+                <h2 className="text-lg font-extrabold text-[var(--ap-text)]">
+                  Explore a similar simulated entrance
+                </h2>
+                <p className="text-xs leading-relaxed text-[var(--ap-text-secondary)]">
+                  These fictional AI-generated walkthroughs match the building type for{' '}
+                  <strong>{data.place.name}</strong>. They demonstrate how AccessPulse evaluates
+                  video evidence and <strong>never</strong> represent or alter real destination verdicts.
+                </p>
+              </div>
+
+              {matchedDemos.length === 0 ? (
+                <Link
+                  to="/demos"
+                  className="ap-btn-interactive inline-flex min-h-[48px] items-center justify-center gap-2 rounded-full bg-[var(--ap-primary)] px-5 text-xs font-bold text-[var(--ap-primary-fg)]"
+                >
+                  <span>Browse all 12 simulated scenarios</span>
+                  <ArrowUpRight className="h-4 w-4" aria-hidden="true" />
+                </Link>
+              ) : (
+                <ul className="space-y-3">
+                  {matchedDemos.map((demo) => (
+                    <li
+                      key={demo.scenarioId}
+                      className="flex flex-col gap-3 rounded-2xl border border-[var(--ap-border)] bg-[var(--ap-bg-subtle)] p-3.5 sm:flex-row sm:items-center"
+                    >
+                      <img
+                        src={demo.thumbnailUrl}
+                        alt={`Simulated preview: ${demo.fictionalPlaceTitle}`}
+                        className="h-20 w-full shrink-0 rounded-xl object-cover sm:w-32"
+                      />
+                      <div className="min-w-0 flex-1 space-y-1">
+                        <p className="text-sm font-extrabold text-[var(--ap-text)]">
+                          {demo.fictionalPlaceTitle}
+                        </p>
+                        <p className="line-clamp-2 text-xs text-[var(--ap-text-secondary)]">
+                          {demo.intendedVisualConditions}
+                        </p>
+                      </div>
+                      <Link
+                        to={`/demos?scenario=${encodeURIComponent(demo.scenarioId)}&fromPlace=${encodeURIComponent(data.place.placeId)}`}
+                        className="ap-btn-interactive inline-flex min-h-[48px] shrink-0 items-center justify-center gap-1.5 rounded-full bg-[var(--ap-primary)] px-4 text-xs font-bold text-[var(--ap-primary-fg)] hover:bg-[var(--ap-primary-hover)]"
+                      >
+                        <span>Explore simulation</span>
+                        <ArrowUpRight className="h-4 w-4" aria-hidden="true" />
+                      </Link>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </section>
+          )}
+
+          {/* External Information Tab Panel */}
+          {evidenceTab === 'external' && (
+            <div role="tabpanel" className="space-y-4">
+              {data.latestInfo && (
+                <LatestAvailableInfoCard
+                  latestInfo={data.latestInfo}
+                  captureUrl={captureUrl}
+                  onAskCamera={() => setAskSheetOpen(true)}
+                />
+              )}
+              <VisualAccessDiscoverySection
+                place={data.place}
+                hasVerifiedAudit={hasVerifiedAudit}
+                captureUrl={captureUrl}
+                profile={profile}
+                language={language}
+              />
+            </div>
+          )}
+
+          {/* Entrances Directory (Real-world evidence tab) */}
+          {evidenceTab === 'real' && (
           <section aria-labelledby="entrances-heading" className="space-y-4">
             <div className="flex items-center justify-between gap-2">
               <h2 id="entrances-heading" className="text-xl font-bold tracking-tight">
@@ -431,6 +593,32 @@ export function PlaceDetailPage() {
 
             {data.entrances.length === 0 ? (
               <div className="space-y-4">
+                {matchedDemos[0] && (
+                  <div
+                    data-testid="explore-simulated-cta"
+                    className="flex flex-col gap-3 rounded-2xl border border-[var(--ap-help-border)] bg-[var(--ap-help-bg)]/80 p-4 sm:flex-row sm:items-center sm:justify-between"
+                  >
+                    <div className="space-y-1">
+                      <p className="inline-flex items-center gap-1.5 text-xs font-extrabold uppercase tracking-wider text-[var(--ap-help-text)]">
+                        <FlaskConical className="h-3.5 w-3.5" aria-hidden="true" />
+                        <span>No verified entrance audit available</span>
+                      </p>
+                      <p className="text-xs leading-relaxed text-[var(--ap-text)]">
+                        Want to preview how a similar{' '}
+                        <strong>{matchedDemos[0].buildingTypeLabel.toLowerCase()}</strong> entrance
+                        is evaluated? Explore a clearly labelled fictional simulation.
+                      </p>
+                    </div>
+                    <Link
+                      to={`/demos?scenario=${encodeURIComponent(matchedDemos[0].scenarioId)}&fromPlace=${encodeURIComponent(data.place.placeId)}`}
+                      data-testid="explore-simulated-entrance-link"
+                      className="ap-btn-interactive inline-flex min-h-[48px] shrink-0 items-center justify-center gap-1.5 rounded-full bg-[var(--ap-primary)] px-4 text-xs font-bold text-[var(--ap-primary-fg)] hover:bg-[var(--ap-primary-hover)]"
+                    >
+                      <FlaskConical className="h-4 w-4 shrink-0" aria-hidden="true" />
+                      <span>Explore a similar simulated entrance</span>
+                    </Link>
+                  </div>
+                )}
                 {data.latestInfo && (
                   <LatestAvailableInfoCard
                     latestInfo={data.latestInfo}
@@ -596,8 +784,9 @@ export function PlaceDetailPage() {
               </div>
             )}
           </section>
+          )}
 
-          {data.entrances.length > 0 && (
+          {evidenceTab === 'real' && data.entrances.length > 0 && (
             <VisualAccessDiscoverySection
               place={data.place}
               hasVerifiedAudit={hasVerifiedAudit}

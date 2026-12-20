@@ -47,6 +47,10 @@ async function assertDialogTouchTargets(page: Page): Promise<void> {
 }
 
 test.describe('Accessibility & Display Preferences System', () => {
+  test.beforeEach(async ({ page }) => {
+    await page.addInitScript(() => localStorage.setItem('accesspulse_tour_seen_v1', 'true'));
+  });
+
   test('1. Discoverable from header & onboarding; quick 1-tap Low Vision Mode is reversible', async ({
     page,
   }) => {

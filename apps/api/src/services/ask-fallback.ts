@@ -738,19 +738,19 @@ function buildUnrecordedPlaceReply(
 
   if (language === 'hi') {
     const googlePart = hasAnyGoogleFlags
-      ? `Google Places (${retrievedOn} को प्राप्त) के अनुसार ${listedYes.length > 0 ? `${listedYes.join(', ')} उपलब्ध होने का सुझाव है` : ''}${listedYes.length > 0 && listedNo.length > 0 ? '; ' : ''}${listedNo.length > 0 ? `${listedNo.join(', ')} सूचीबद्ध नहीं है` : ''} (जब तक कोई रूट वीडियो अलग जानकारी न दे, इसे प्रमाणित आधार माना गया है), लेकिन अभी तक कोई नवीनतम प्रवेश वीडियो उपलब्ध नहीं है।`
-      : 'Google Places पर यह स्थान मौजूद है, लेकिन वहाँ प्रवेश से जुड़ी विशेषताएँ सूचीबद्ध नहीं हैं और अभी तक कोई नवीनतम प्रवेश वीडियो उपलब्ध नहीं है। मैं अभी रास्ता समतल होने की पुष्टि नहीं कर सकता।';
+      ? `Google Places (${retrievedOn} को प्राप्त बाह्य जानकारी) के अनुसार ${listedYes.length > 0 ? `${listedYes.join(', ')} सूचीबद्ध है` : ''}${listedYes.length > 0 && listedNo.length > 0 ? '; ' : ''}${listedNo.length > 0 ? `${listedNo.join(', ')} सूचीबद्ध नहीं है` : ''}, लेकिन अभी कोई सत्यापित प्रवेश ऑडिट उपलब्ध नहीं है। मैं अभी पूर्ण रास्ता समतल होने की पुष्टि नहीं कर सकता।`
+      : 'Google Places पर यह स्थान मौजूद है, लेकिन वहाँ प्रवेश से जुड़ी विशेषताएँ सूचीबद्ध नहीं हैं और अभी कोई सत्यापित प्रवेश ऑडिट उपलब्ध नहीं है। मैं अभी रास्ता समतल होने की पुष्टि नहीं कर सकता।';
     return `मुझे Google Places पर ${place.name}${addressPart} मिला। ${googlePart}${pulseNoteHi} नीचे आप संभावित प्रवेश व मैप देख सकते हैं, ड्राइवर के लिए निर्देश बना सकते हैं और पूछने वाले सवाल पा सकते हैं।`;
   }
   if (language === 'mr') {
     const googlePart = hasAnyGoogleFlags
-      ? `Google Places नुसार (${retrievedOn} रोजी मिळालेले) ${listedYes.length > 0 ? `${listedYes.join(', ')} असल्याचे सुचवले आहे` : ''}${listedYes.length > 0 && listedNo.length > 0 ? '; ' : ''}${listedNo.length > 0 ? `${listedNo.join(', ')} नमूद नाही` : ''} (जोवर कोणताही मार्ग व्हिडिओ वेगळे सांगत नाही तोवर हे पडताळलेले मानले जाते), पण अद्याप कोणताही नवीनतम प्रवेश व्हिडिओ उपलब्ध नाही.`
-      : 'Google Places वर हे ठिकाण आहे, पण तिथे प्रवेशाची कोणतीही वैशिष्ट्ये नमूद नाहीत आणि अद्याप कोणताही नवीनतम प्रवेश व्हिडिओ उपलब्ध नाही. मार्ग पायऱ्यांशिवाय आहे याची मी खात्री देऊ शकत नाही.';
+      ? `Google Places नुसार (${retrievedOn} रोजी मिळालेले) ${listedYes.length > 0 ? `${listedYes.join(', ')} नमूद आहे` : ''}${listedYes.length > 0 && listedNo.length > 0 ? '; ' : ''}${listedNo.length > 0 ? `${listedNo.join(', ')} नमूद नाही` : ''}, पण अद्याप कोणताही पडताळलेला प्रवेश ऑडिट उपलब्ध नाही. ही फक्त बाह्य माहिती आहे — पूर्ण मार्ग पायऱ्यांशिवाय आहे याची खात्री देता येत नाही.`
+      : 'Google Places वर हे ठिकाण आहे, पण तिथे प्रवेशाची कोणतीही वैशिष्ट्ये नमूद नाहीत आणि अद्याप पडताळलेला प्रवेश ऑडिट उपलब्ध नाही. मार्ग पायऱ्यांशिवाय आहे याची मी खात्री देऊ शकत नाही.';
     return `मला Google Places वर ${place.name}${addressPart} सापडले. ${googlePart}${pulseNoteMr} खाली तुम्ही संभाव्य प्रवेश व नकाशा पाहू शकता, ड्रायव्हरसाठी सूचना तयार करू शकता आणि विचारण्याचे प्रश्न पाहू शकता.`;
   }
   const googlePart = hasAnyGoogleFlags
-    ? `Google Places suggests ${listedYes.length > 0 ? `${listedYes.join(', ')}` : ''}${listedYes.length > 0 && listedNo.length > 0 ? ' and not listed: ' : ''}${listedNo.length > 0 ? `${listedNo.join(', ')}` : ''} (retrieved ${retrievedOn}; treated as verified unless an uploaded route video says otherwise), but there is no latest entrance video yet.`
-    : `Google Places confirms this place exists, but lists no accessibility attributes and there is no latest entrance video yet, so I cannot confirm that the ${profileLabel} route is step-free.`;
+    ? `No verified entrance audit available. Google Places lists ${listedYes.length > 0 ? `${listedYes.join(', ')}` : ''}${listedYes.length > 0 && listedNo.length > 0 ? ' and not listed: ' : ''}${listedNo.length > 0 ? `${listedNo.join(', ')}` : ''} (external metadata retrieved ${retrievedOn} — entrance-to-drop-off route is not independently verified).`
+    : `No verified entrance audit available. Google Places confirms this place exists, but lists no accessibility attributes, so I cannot confirm that the ${profileLabel} route is step-free.`;
   const pinHint =
     pinCount > 0
       ? ` I found ${pinCount} possible Google entrance or drop-off pin${pinCount > 1 ? 's' : ''} to review on the map.`
@@ -1188,34 +1188,15 @@ export async function handleAskFallback(
     const overallVerdict: VerdictResult =
       hasConfirmedAudit && bestRecord
         ? bestRecord.card.verdict
-        : !hasNegativeLivePulse && wheelchairProfile && googleEntranceFlag === true
-          ? {
-              status: 'usable',
-              oneLineReason:
-                'Google Places suggests a wheelchair-accessible entrance (treated as verified), but there is no latest entrance video yet — an uploaded video overrides this if barriers exist.',
-              decidingFindings: [],
-              isStale: false,
-              daysSinceChecked: null,
-              checkedAt: null,
-            }
-          : wheelchairProfile && googleEntranceFlag === false
-            ? {
-                status: 'not_usable',
-                oneLineReason:
-                  'Google Places suggests no wheelchair-accessible entrance, and there is no latest entrance video yet.',
-                decidingFindings: [],
-                isStale: false,
-                daysSinceChecked: null,
-                checkedAt: null,
-              }
-            : {
-                status: 'unknown',
-                oneLineReason: 'No verified entrance audit available yet.',
-                decidingFindings: [],
-                isStale: false,
-                daysSinceChecked: null,
-                checkedAt: null,
-              };
+        : {
+            status: 'unknown',
+            oneLineReason:
+              'No verified entrance audit available. External information cannot confirm route accessibility.',
+            decidingFindings: [],
+            isStale: false,
+            daysSinceChecked: null,
+            checkedAt: null,
+          };
 
     const bestEntranceId =
       bestRecord && bestRecord.card.verdict.status !== 'unknown'

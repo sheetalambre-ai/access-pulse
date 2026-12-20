@@ -84,8 +84,8 @@ describe('Provenance-aware Latest Available Information (all 9 required scenario
     expect(info.hasVerifiedAudit).toBe(false);
     expect(info.hasRecentPulse).toBe(false);
     expect(info.primarySourceType).toBe('unknown');
-    expect(info.headline).toBe('No verified entrance audit is available yet.');
-    expect(info.safetyNotice).toBe('The entrance-to-drop-off route has not been independently verified.');
+    expect(info.headline).toBe('No verified entrance audit available');
+    expect(info.safetyNotice).toBe('No verified entrance audit available. External attributes and missing Pulse reports cannot confirm that the full drop-off-to-door route is accessible.');
     expect(info.freshnessSummary).toBe('No recent updates');
     expect(info.items).toEqual([]);
     expect(info.retrievedAt).toBe(NOW.toISOString());
@@ -115,9 +115,9 @@ describe('Provenance-aware Latest Available Information (all 9 required scenario
     expect(info.recommendedDropOffPoint).toEqual({ lat: 18.5202, lng: 73.8404 });
     expect(info.dropOffSourceType).toBe('google_places');
     const gp = info.items.find((i) => i.sourceType === 'google_places')!;
-    expect(gp.verificationStatus).toBe('verified');
-    expect(gp.summary).toContain('Google Places suggests');
-    expect(gp.summary).toContain('no latest entrance video yet');
+    expect(gp.verificationStatus).toBe('external_unverified');
+    expect(gp.summary).toContain('Google Places lists a wheelchair-accessible entrance');
+    expect(gp.summary).toContain('not independently verified');
     expect(gp.observedAt).toBeUndefined();
     expect(gp.publishedAt).toBeUndefined();
     expect(gp.retrievedAt).toBe(NOW.toISOString());

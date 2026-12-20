@@ -1,0 +1,81 @@
+{
+  "scenarioId": "syn_11_building_unclear_door",
+  "provenance": "synthetic_demo",
+  "isSyntheticSimulation": true,
+  "buildingType": "public_building",
+  "buildingTypeLabel": "Public Building",
+  "fictionalPlaceTitle": "Simulated Reading Hall (Fictional)",
+  "intendedVisualConditions": "Flat sandstone plaza leading to a deeply shadowed angled portico vestibule where dark half-open wooden doors make the exact clear doorway width visually unclear.",
+  "durationSeconds": 60,
+  "videoFilename": "syn_11_building_unclear_door_synthetic.mp4",
+  "videoUrl": "/media/synthetic/syn_11_building_unclear_door_synthetic.mp4",
+  "thumbnailUrl": "/media/synthetic/thumbs/syn_11_building_unclear_door_01.jpg",
+  "routeSummary": "Fictional walkthrough across a wide smooth sandstone plaza into deep awning shade where half-open dark wooden doors and harsh shadows obscure exact doorway clearance.",
+  "timestamps": [
+    {
+      "start": "00:00",
+      "end": "00:19",
+      "feature": "Flat drop-off apron",
+      "description": "Flush brushed-concrete drop-off apron facing the sandstone civic hall facade."
+    },
+    {
+      "start": "00:20",
+      "end": "00:39",
+      "feature": "Smooth shaded plaza",
+      "description": "Wide level pale sandstone plaza leading toward the shaded veranda columns."
+    },
+    {
+      "start": "00:40",
+      "end": "00:59",
+      "feature": "Shadowed angled doorway",
+      "description": "Deep shadows and an angled half-open dark wooden door obscure clear opening width."
+    }
+  ],
+  "positives": [
+    "level_entrance"
+  ],
+  "expectedObservations": [
+    {
+      "findingId": "syn_fnd_11_1",
+      "auditId": "syn_11_building_unclear_door",
+      "type": "poor_lighting",
+      "start": "00:40",
+      "end": "00:59",
+      "startSeconds": 40,
+      "severity": 3,
+      "confidence": "medium",
+      "description": "Deep shadow under the portico awning obscures the doorway frame and threshold edge, making clear opening width impossible to confirm visually.",
+      "alternativesSeen": [
+        "Smooth level sandstone plaza approach"
+      ],
+      "framePath": "thumbs/syn_11_building_unclear_door_03.jpg",
+      "frameUrl": "/media/synthetic/thumbs/syn_11_building_unclear_door_03.jpg",
+      "contributorVerdict": "pending",
+      "provenance": "synthetic_demo"
+    }
+  ],
+  "unobservableProperties": [
+    "Exact doorway clear width in centimetres (obscured by deep shadow and camera angle)",
+    "Exact height of the recessed porch threshold/plinth edge",
+    "Whether interior lighting turns on earlier in the day or evening",
+    "Whether both wooden leaves open freely without a central removable mullion"
+  ],
+  "matchCategories": [
+    "public_building",
+    "library",
+    "hall",
+    "civic",
+    "community",
+    "museum"
+  ],
+  "matchKeywords": [
+    "public building",
+    "unclear width",
+    "shadow",
+    "lighting",
+    "doorway",
+    "library",
+    "unknown"
+  ],
+  "disclaimer": "Synthetic AI-generated simulation video for software testing and model evaluation only. Not a recording of a real building and never published as a real accessibility audit."
+}

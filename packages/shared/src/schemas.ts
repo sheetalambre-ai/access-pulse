@@ -3,6 +3,7 @@ import {
   BARRIER_TYPES,
   CONFIDENCE_LEVELS,
   CONTRIBUTOR_VERDICTS,
+  EVIDENCE_PROVENANCE_CLASSES,
   FRESHNESS_LABELS,
   INFORMATION_SOURCE_TYPES,
   POSITIVE_TYPES,
@@ -20,6 +21,7 @@ import {
   ATTRIBUTE_MATCH_STATES,
   DISCOVERY_RESULT_CLASSIFICATIONS,
   ASSISTANCE_REQUEST_STATUSES,
+  SYNTHETIC_BUILDING_TYPES,
 } from './types.js';
 
 export const MmSsSchema = z
@@ -191,12 +193,14 @@ export const EntranceUpdateRequestSchema = z.object({
 });
 
 export const InformationSourceTypeSchema = z.enum(INFORMATION_SOURCE_TYPES);
+export const EvidenceProvenanceClassSchema = z.enum(EVIDENCE_PROVENANCE_CLASSES);
 export const VerificationStatusSchema = z.enum(VERIFICATION_STATUSES);
 export const FreshnessLabelSchema = z.enum(FRESHNESS_LABELS);
 
 export const ProvenanceInformationItemSchema = z.object({
   id: z.string().min(1),
   sourceType: InformationSourceTypeSchema,
+  provenanceClass: EvidenceProvenanceClassSchema.optional(),
   sourceName: z.string().min(1),
   summary: z.string().min(1),
   details: z.array(z.string()).optional(),
@@ -262,6 +266,7 @@ export const VisualEvidenceAttributionSchema = z.object({
 
 export const VisualEvidenceProvenanceSchema = z.object({
   sourceType: VisualEvidenceSourceTypeSchema,
+  provenanceClass: EvidenceProvenanceClassSchema.optional(),
   sourceName: z.string().min(1),
   sourceUrl: z.string().optional(),
   externalId: z.string().optional(),
@@ -306,7 +311,25 @@ export const PublicVideoReferenceSchema = z.object({
   watchUrl: z.string().min(1),
   thumbnailUrl: z.string().optional(),
   publishedAt: z.string().optional(),
+  descriptionSnippet: z.string().optional(),
+  relevanceTier: z.enum(['entrance_focused', 'general_tour']).optional(),
+  relevanceScore: z.number().optional(),
+  relevanceReason: z.string().optional(),
+  isOutdated: z.boolean().optional(),
+  ageMonths: z.number().nullable().optional(),
   provenance: VisualEvidenceProvenanceSchema,
+});
+
+export const VisualDiscoveryPlacesInfoSchema = z.object({
+  provenanceClass: z.enum(['GOOGLE_PLACES_INFORMATION', 'UNKNOWN']),
+  accessibilityOptions: GoogleAccessibilityOptionsSchema,
+  businessStatus: z.string().optional(),
+  openNow: z.boolean().optional(),
+  entranceCount: z.number().int().min(0),
+  navigationPointCount: z.number().int().min(0),
+  googleMapsUri: z.string().optional(),
+  retrievedAt: z.string().min(1),
+  limitations: z.array(z.string()),
 });
 
 export const VisualAccessDiscoveryResponseSchema = z.object({
@@ -315,6 +338,7 @@ export const VisualAccessDiscoveryResponseSchema = z.object({
   hasVerifiedAudit: z.boolean(),
   retrievedAt: z.string().min(1),
   safetyDisclaimer: z.string().min(1),
+  placesInfo: VisualDiscoveryPlacesInfoSchema.optional(),
   streetView: z.object({
     status: VisualDiscoveryStatusSchema,
     note: z.string(),
@@ -329,6 +353,7 @@ export const VisualAccessDiscoveryResponseSchema = z.object({
   publicVideos: z.object({
     status: VisualDiscoveryStatusSchema,
     note: z.string(),
+    filteredOutCount: z.number().int().min(0).optional(),
     items: z.array(PublicVideoReferenceSchema),
   }),
   cameraAssist: z.object({
@@ -382,4 +407,27 @@ export const UpdateAssistanceRequestSchema = z.object({
   note: z.string().trim().max(400).optional(),
   linkedAuditId: z.string().trim().max(120).optional(),
   assignToSelf: z.boolean().optional(),
+});
+
+export const SyntheticBuildingTypeSchema = z.enum(SYNTHETIC_BUILDING_TYPES);
+
+export const SyntheticTimestampMarkerSchema = z.object({
+  start: MmSsSchema,
+  end: MmSsSchema,
+  feature: z.string().min(1),
+  description: z.string().min(1),
+});
+
+export const SimulateSyntheticReviewRequestSchema = z.object({
+  profile: MobilityProfileSchema.optional(),
+  overrides: z
+    .array(
+      z.object({
+        findingId: z.string().min(1),
+        verdict: z.enum(CONTRIBUTOR_VERDICTS),
+        description: z.string().min(3).max(500).optional(),
+        severity: z.number().int().min(1).max(5).optional(),
+      }),
+    )
+    .default([]),
 });

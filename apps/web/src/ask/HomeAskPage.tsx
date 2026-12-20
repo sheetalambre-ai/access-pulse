@@ -14,7 +14,7 @@ import {
   Eye,
   ShieldCheck,
   AlertCircle,
-  ArrowDown,
+  Radio,
   Video,
 } from 'lucide-react';
 import type { Place } from '@accesspulse/shared';
@@ -189,32 +189,32 @@ export function HomeAskPage() {
                   : 'Discover nearby places'}
             </span>
           </Link>
-          <a
-            href="#checked-places"
-            className="inline-flex min-h-[48px] items-center gap-1.5 rounded-full border border-[var(--ap-border)] bg-[var(--ap-surface)]/85 px-4 text-xs font-semibold text-[var(--ap-text-secondary)] shadow-[var(--ap-shadow-xs)] transition-colors hover:border-[var(--ap-primary)] hover:text-[var(--ap-primary)]"
+          <Link
+            to="/map"
+            className="ap-btn-interactive inline-flex min-h-[48px] items-center gap-1.5 rounded-full border border-[var(--ap-border)] bg-[var(--ap-surface)]/85 px-4 text-xs font-semibold text-[var(--ap-text-secondary)] shadow-[var(--ap-shadow-xs)] hover:border-[var(--ap-primary)] hover:text-[var(--ap-primary)]"
           >
-            <ArrowDown className="h-3.5 w-3.5" aria-hidden="true" />
+            <Map className="h-3.5 w-3.5" aria-hidden="true" />
             <span>
               {language === 'hi'
-                ? 'जांची गई जगहें देखें'
+                ? 'नक्शा देखें'
                 : language === 'mr'
-                  ? 'तपासलेली ठिकाणे पहा'
-                  : 'Explore checked places'}
+                  ? 'नकाशा पहा'
+                  : 'Open map'}
             </span>
-          </a>
-          <a
-            href="#how-it-works"
-            className="inline-flex min-h-[48px] items-center gap-1.5 rounded-full border border-[var(--ap-border)] bg-[var(--ap-surface)]/85 px-4 text-xs font-semibold text-[var(--ap-text-secondary)] shadow-[var(--ap-shadow-xs)] transition-colors hover:border-[var(--ap-primary)] hover:text-[var(--ap-primary)]"
+          </Link>
+          <Link
+            to="/pulse"
+            className="ap-btn-interactive inline-flex min-h-[48px] items-center gap-1.5 rounded-full border border-[var(--ap-border)] bg-[var(--ap-surface)]/85 px-4 text-xs font-semibold text-[var(--ap-text-secondary)] shadow-[var(--ap-shadow-xs)] hover:border-[var(--ap-primary)] hover:text-[var(--ap-primary)]"
           >
-            <Sparkles className="h-3.5 w-3.5" aria-hidden="true" />
+            <Radio className="h-3.5 w-3.5" aria-hidden="true" />
             <span>
               {language === 'hi'
-                ? 'Access + Pulse क्या है?'
+                ? 'लाइव पल्स'
                 : language === 'mr'
-                  ? 'Access + Pulse म्हणजे काय?'
-                  : 'What is Access + Pulse?'}
+                  ? 'लाइव्ह पल्स'
+                  : 'Live Pulse'}
             </span>
-          </a>
+          </Link>
           <Link
             to="/capture"
             className="inline-flex min-h-[48px] items-center gap-1.5 rounded-full border border-[var(--ap-border)] bg-[var(--ap-surface)]/85 px-4 text-xs font-semibold text-[var(--ap-text-secondary)] shadow-[var(--ap-shadow-xs)] transition-colors hover:border-[var(--ap-primary)] hover:text-[var(--ap-primary)]"
@@ -366,8 +366,8 @@ export function HomeAskPage() {
                 return (
                   <li
                     key={place.placeId}
-                    className="ap-animate-fade-up h-full"
-                    style={{ animationDelay: `${Math.min(idx, 5) * 55}ms` }}
+                    className="ap-stagger-item h-full"
+                    style={{ ['--stagger-index' as string]: idx }}
                   >
                     <Link
                       to={`/places/${place.placeId}`}

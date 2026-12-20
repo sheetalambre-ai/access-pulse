@@ -1,0 +1,86 @@
+{
+  "scenarioId": "syn_12_multi_entrance",
+  "provenance": "synthetic_demo",
+  "isSyntheticSimulation": true,
+  "buildingType": "public_building",
+  "buildingTypeLabel": "Public Building",
+  "fictionalPlaceTitle": "Simulated Civic Centre (Fictional)",
+  "intendedVisualConditions": "Wide frontage showing two entrances side-by-side: a main left portico with four granite steps and no ramp, and a right secondary glazed doorway with a smooth wide paved ramp and continuous stainless handrails.",
+  "durationSeconds": 60,
+  "videoFilename": "syn_12_multi_entrance_synthetic.mp4",
+  "videoUrl": "/media/synthetic/syn_12_multi_entrance_synthetic.mp4",
+  "thumbnailUrl": "/media/synthetic/thumbs/syn_12_multi_entrance_01.jpg",
+  "routeSummary": "Fictional walkthrough demonstrating entrance-level contrast on one building: the left main portico requires climbing four granite steps, while the right secondary doorway provides a wide step-free ramp with handrails.",
+  "timestamps": [
+    {
+      "start": "00:00",
+      "end": "00:19",
+      "feature": "Two side-by-side gates",
+      "description": "Wide driveway view comparing the stepped left portico against the ramped right doorway."
+    },
+    {
+      "start": "00:20",
+      "end": "00:39",
+      "feature": "Left entrance: 4 steps",
+      "description": "Main left portico ascends four grey granite steps with no ramp and no handrail."
+    },
+    {
+      "start": "00:40",
+      "end": "00:59",
+      "feature": "Right entrance: ramp",
+      "description": "Secondary right glazed entrance features a wide paved ramp with continuous stainless steel handrails."
+    }
+  ],
+  "positives": [
+    "ramp_present",
+    "handrail_present",
+    "level_entrance"
+  ],
+  "expectedObservations": [
+    {
+      "findingId": "syn_fnd_12_1",
+      "auditId": "syn_12_multi_entrance",
+      "type": "steps",
+      "start": "00:20",
+      "end": "00:39",
+      "startSeconds": 20,
+      "severity": 5,
+      "confidence": "high",
+      "description": "Left main entrance has four grey granite steps with no handrail; step-free travellers must use the right-hand ramped glazed entrance instead.",
+      "estimate": {
+        "quantity": "step_count",
+        "value": 4,
+        "basis": "Visual count of granite steps on left portico (synthetic simulation)",
+        "isMeasured": false
+      },
+      "alternativesSeen": [
+        "Right-hand secondary glazed entrance provides a gentle wide paved ramp with continuous stainless handrails"
+      ],
+      "framePath": "thumbs/syn_12_multi_entrance_02.jpg",
+      "frameUrl": "/media/synthetic/thumbs/syn_12_multi_entrance_02.jpg",
+      "contributorVerdict": "pending",
+      "provenance": "synthetic_demo"
+    }
+  ],
+  "unobservableProperties": [
+    "Whether the right-hand secondary glazed entrance stays unlocked during all public hours",
+    "Exact ramp gradient ratio and clear width in centimetres",
+    "Internal hallway link between the two entrances"
+  ],
+  "matchCategories": [
+    "public_building",
+    "civic",
+    "government_office",
+    "hospital",
+    "office"
+  ],
+  "matchKeywords": [
+    "multiple entrances",
+    "two gates",
+    "step-free",
+    "stairs",
+    "alternate entrance",
+    "ramp"
+  ],
+  "disclaimer": "Synthetic AI-generated simulation video for software testing and model evaluation only. Not a recording of a real building and never published as a real accessibility audit."
+}
