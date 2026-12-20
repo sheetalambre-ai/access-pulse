@@ -1,14 +1,21 @@
 import type { GoogleGenAI } from '@google/genai';
 import {
+  PROFILE_PRESETS,
+  createProfileFromPreset,
+  type AccessPulseCheckIn,
+  type AskCompanionPayload,
   type Audit,
   type BarrierType,
   type EntranceSummaryCard,
   type Finding,
+  type GooglePlaceSupplement,
   type LanguageCode,
+  type LatestAvailableInformation,
   type MobilityProfile,
   type Place,
   type PositiveFeature,
   type PositiveType,
+  type VerdictResult,
   type VerdictStatus,
 } from '@accesspulse/shared';
 import { MODEL_CONFIG, getGenAIClient, hasGeminiApiKey } from '../config/models.js';
@@ -16,9 +23,21 @@ import type { StorageBundle } from '../storage/index.js';
 import { buildEntranceSummaryCard, sortEntranceCardsBestFirst } from '../verdict/index.js';
 import { ServiceError } from './errors.js';
 import {
+  fetchGooglePlaceSupplement,
   normalizePlaceNameKey,
   searchPlacesWithBaseline,
 } from './places-service.js';
+import {
+  buildLatestAvailableInformation,
+  fetchGroundedPublicWebInfo,
+} from './latest-info-service.js';
+import { summarizeActivePulses } from './pulse-service.js';
+import {
+  buildAskCompanionPayload,
+  detectAskIntent,
+  detectInlineProfilePreset,
+  extractDestinationQuery,
+} from './ask-companion.js';
 import { stripTimestampsForSpeech, synthesizeSpeech } from './tts-service.js';
 import { localizeAccessibilityText } from './localize.js';
 
@@ -39,6 +58,7 @@ export interface AskFallbackResponse {
   citedPlaceId?: string;
   citedEntranceId?: string;
   citedFindingId?: string;
+  companion?: AskCompanionPayload;
 }
 
 interface HydratedEntranceRecord {
@@ -341,7 +361,9 @@ async function transcribeAudioQuery(
 async function resolveTargetPlace(
   storage: StorageBundle,
   queryText: string,
+  extractedDestination: string,
   placeId?: string,
+  searchPlacesImpl?: typeof searchPlacesWithBaseline,
 ): Promise<Place | null> {
   if (placeId) {
     const direct = await storage.repo.getPlace(placeId);
@@ -349,13 +371,18 @@ async function resolveTargetPlace(
   }
 
   const trimmed = queryText.trim();
+  const destQuery = extractedDestination.trim() || trimmed;
   if (!trimmed) return null;
 
-  const transliterated = transliterateDevanagariKeywords(trimmed);
+  const transliterated = transliterateDevanagariKeywords(destQuery);
 
-  // 1. Direct substring match on local places
-  const localDirect = await storage.repo.searchPlaces(trimmed);
+  // 1. Direct substring match on local places (try extracted destination first, then full query)
+  const localDirect = await storage.repo.searchPlaces(destQuery);
   if (localDirect[0]) return localDirect[0];
+  if (destQuery !== trimmed) {
+    const localFull = await storage.repo.searchPlaces(trimmed);
+    if (localFull[0]) return localFull[0];
+  }
 
   const allLocal = await storage.repo.searchPlaces();
   const tokens = transliterated
@@ -371,7 +398,6 @@ async function resolveTargetPlace(
 
     for (const place of allLocal) {
       const haystack = `${place.name} ${place.formattedAddress} ${place.category ?? ''}`.toLowerCase();
-      // Support abbreviations like "pmc" matching "(PMC)"
       let score = 0;
       let distinctive = 0;
       for (const tok of tokens) {
@@ -395,8 +421,9 @@ async function resolveTargetPlace(
     }
   }
 
-  // 2. Fallback to Google Places API (New) when configured
-  const remoteSearch = await searchPlacesWithBaseline(storage.repo, { q: trimmed });
+  // 2. Fallback to Google Places API (New) using the CLEAN extracted destination name
+  const searchFn = searchPlacesImpl ?? searchPlacesWithBaseline;
+  const remoteSearch = await searchFn(storage.repo, { q: destQuery });
   const first = remoteSearch[0] ?? null;
   if (!first) return null;
 
@@ -506,15 +533,20 @@ function formatBlockedEntrancesWarning(
   return `Avoid blocked entrance${relevant.length > 1 ? 's' : ''}: ${summaries.join('; ')}.`;
 }
 
-function buildNoPlaceReply(queryText: string, language: LanguageCode): string {
+function buildNoPlaceReply(
+  destinationQuery: string,
+  profile: MobilityProfile,
+  language: LanguageCode,
+): string {
+  const clean = destinationQuery.trim().slice(0, 60);
+  const profileLabel = PROFILE_PRESETS[profile.preset].label.toLowerCase();
   if (language === 'hi') {
-    return 'इस स्थान का डेटा अभी रिकॉर्ड नहीं किया गया है। कृपया किसी जाँचे गए स्थान का नाम लें या छोटा रूट वीडियो रिकॉर्ड करें।';
+    return `मुझे "${clean}" के लिए कोई सटीक स्थान या प्रमाणित प्रवेश जानकारी नहीं मिली। मैं अभी इसकी पुष्टि नहीं कर सकता कि रास्ता समतल है। नीचे दिए गए सवालों से आप पहले जगह पर फ़ोन करके पूछ सकते हैं, या पूरा पता व क्षेत्र का नाम जोड़कर दोबारा खोजें।`;
   }
   if (language === 'mr') {
-    return 'या ठिकाणाची माहिती अद्याप नोंदवलेली नाही. कृपया ठिकाणाचे नाव सांगा किंवा मार्ग व्हिडिओ नोंदवा.';
+    return `मला "${clean}" साठी अचूक ठिकाण किंवा पडताळलेली प्रवेश माहिती मिळाली नाही. मार्ग पायऱ्यांशिवाय आहे याची मी खात्री देऊ शकत नाही. खालील प्रश्नांनी तुम्ही जाण्यापूर्वी फोन करून विचारू शकता, किंवा परिसर/पत्त्यासह पुन्हा शोधा.`;
   }
-  const clean = queryText.trim().slice(0, 60);
-  return `I could not find a checked place for "${clean}" — accessibility data is not recorded yet. Ask a volunteer to film the entrance.`;
+  return `I could not locate "${clean}" or find verified ${profileLabel} entrance data yet, so I cannot confirm the route is step-free. Try adding the area name or road to narrow the search, or use the questions below to confirm access before travelling.`;
 }
 
 function formatRetrievedIstShort(iso: string): string {
@@ -532,9 +564,16 @@ function formatRetrievedIstShort(iso: string): string {
   }
 }
 
-function buildUnrecordedPlaceReply(place: Place, language: LanguageCode): string {
-  const retrievedOn = formatRetrievedIstShort(new Date().toISOString());
+function buildUnrecordedPlaceReply(
+  place: Place,
+  profile: MobilityProfile,
+  pulses: AccessPulseCheckIn[],
+  googleSupplement: GooglePlaceSupplement | null,
+  language: LanguageCode,
+): string {
+  const retrievedOn = formatRetrievedIstShort(googleSupplement?.retrievedAt ?? new Date().toISOString());
   const opts = place.googleAccessibilityOptions ?? {};
+  const profileLabel = PROFILE_PRESETS[profile.preset].label.toLowerCase();
   const listedYes: string[] = [];
   const listedNo: string[] = [];
 
@@ -549,25 +588,44 @@ function buildUnrecordedPlaceReply(place: Place, language: LanguageCode): string
   checkOpt(opts.wheelchairAccessibleRestroom, 'accessible restroom', 'शौचालय', 'स्वच्छतागृह');
   checkOpt(opts.wheelchairAccessibleSeating, 'accessible seating', 'बैठने की व्यवस्था', 'बसण्याची सोय');
 
+  const pulseNoteEn =
+    pulses.length > 0
+      ? ` A recent community Pulse reports "${pulses[0]!.status.replace(/_/g, ' ')}"${pulses[0]!.note ? ` (${pulses[0]!.note})` : ''}.`
+      : '';
+  const pulseNoteHi =
+    pulses.length > 0
+      ? ` हाल के सामुदायिक अपडेट के अनुसार स्थिति "${pulses[0]!.status.replace(/_/g, ' ')}" है।`
+      : '';
+  const pulseNoteMr =
+    pulses.length > 0
+      ? ` अलीकडील समुदाय अपडेटनुसार स्थिती "${pulses[0]!.status.replace(/_/g, ' ')}" आहे.`
+      : '';
+
+  const pinCount = (googleSupplement?.entrances?.length ?? 0) + (googleSupplement?.navigationPoints?.length ?? 0);
+
   if (language === 'hi') {
     const baseline =
       listedYes.length > 0 || listedNo.length > 0
         ? `बाहरी स्रोत Google Places के अनुसार (${retrievedOn} को प्राप्त) ${listedYes.length > 0 ? `उपलब्ध: ${listedYes.join(', ')}` : ''}${listedYes.length > 0 && listedNo.length > 0 ? '; ' : ''}${listedNo.length > 0 ? `सूचीबद्ध नहीं: ${listedNo.join(', ')}` : ''}।`
-        : 'Google Places पर भी प्रवेश की पुष्टि नहीं मिली।';
-    return `${place.name} का कोई प्रमाणित प्रवेश ऑडिट अभी उपलब्ध नहीं है और हाल के कोई सामुदायिक अपडेट नहीं हैं। ${baseline} ड्रॉप-ऑफ़ से दरवाज़े तक का रास्ता स्वतंत्र रूप से सत्यापित नहीं है — गेट पर कैमरा असिस्ट से फ़ोटो जाँचें या छोटा रूट वीडियो रिकॉर्ड करें।`;
+        : 'Google Places पर भी प्रवेश से जुड़ी जानकारी उपलब्ध नहीं है।';
+    return `मुझे ${place.name} मिल गया, लेकिन इसका कोई प्रमाणित प्रवेश ऑडिट अभी उपलब्ध नहीं है।${pulseNoteHi} ${baseline} मैं ड्रॉप-ऑफ़ से दरवाज़े तक का रास्ता समतल या सुरक्षित होने की पुष्टि नहीं कर सकता। नीचे आप संभावित प्रवेश और मैप देख सकते हैं, ड्राइवर के लिए निर्देश बना सकते हैं, और पूछने वाले सवाल तैयार पा सकते हैं।`;
   }
   if (language === 'mr') {
     const baseline =
       listedYes.length > 0 || listedNo.length > 0
         ? `बाह्य स्रोत Google Places नुसार (${retrievedOn} रोजी मिळालेले) ${listedYes.length > 0 ? `उपलब्ध: ${listedYes.join(', ')}` : ''}${listedYes.length > 0 && listedNo.length > 0 ? '; ' : ''}${listedNo.length > 0 ? `नमूद नाही: ${listedNo.join(', ')}` : ''}.`
-        : 'Google Places वरही प्रवेशाची नोंद उपलब्ध नाही.';
-    return `${place.name} चे कोणतेही पडताळलेले प्रवेशद्वार ऑडिट अद्याप उपलब्ध नाही आणि अलीकडील समुदाय अपडेट्स नाहीत. ${baseline} ड्रॉप-ऑफ ते दारापर्यंतचा मार्ग स्वतंत्रपणे तपासलेला नाही — गेटवर कॅमेरा असिस्टने फोटो तपासा किंवा लहान मार्ग व्हिडिओ नोंदवा.`;
+        : 'Google Places वरही प्रवेशाची माहिती उपलब्ध नाही.';
+    return `मला ${place.name} सापडले, पण याचे कोणतेही पडताळलेले प्रवेशद्वार ऑडिट अद्याप उपलब्ध नाही.${pulseNoteMr} ${baseline} ड्रॉप-ऑफ ते दारापर्यंतचा मार्ग पायऱ्यांशिवाय आहे याची मी खात्री देऊ शकत नाही. खाली तुम्ही संभाव्य प्रवेश व नकाशा पाहू शकता, ड्रायव्हरसाठी सूचना तयार करू शकता आणि विचारण्याचे प्रश्न पाहू शकता.`;
   }
   const baseline =
     listedYes.length > 0 || listedNo.length > 0
-      ? `External source — Google Places (retrieved on ${retrievedOn}) lists ${listedYes.length > 0 ? `available: ${listedYes.join(', ')}` : ''}${listedYes.length > 0 && listedNo.length > 0 ? '; ' : ''}${listedNo.length > 0 ? `not listed: ${listedNo.join(', ')}` : ''}.`
-      : 'No Google Places accessibility attributes are listed either.';
-  return `No verified entrance audit is available yet for ${place.name}, and no recent community updates are available. ${baseline} The entrance-to-drop-off route has not been independently verified — use Camera Assist at the gate or film a 60-second route video.`;
+      ? `External source Google Places (retrieved on ${retrievedOn}) lists ${listedYes.length > 0 ? `available: ${listedYes.join(', ')}` : ''}${listedYes.length > 0 && listedNo.length > 0 ? '; ' : ''}${listedNo.length > 0 ? `not listed: ${listedNo.join(', ')}` : ''}.`
+      : 'No Google Places accessibility attributes are listed yet.';
+  const pinHint =
+    pinCount > 0
+      ? ` I found ${pinCount} possible Google entrance or drop-off pin${pinCount > 1 ? 's' : ''} to review on the map.`
+      : '';
+  return `I found ${place.name}, but no verified entrance audit is available yet for a ${profileLabel} route.${pulseNoteEn} ${baseline}${pinHint} I cannot confirm that the entrance-to-drop-off route is step-free until we have verified evidence — use the tools below to inspect possible entrances, prepare driver instructions, or ask the facility before you travel.`;
 }
 
 function topicLabelForLang(topic: TopicDescriptor, language: LanguageCode): string {
@@ -677,6 +735,10 @@ export async function handleAskFallback(
   options?: {
     client?: Pick<GoogleGenAI, 'models'>;
     enableGeminiPhrasing?: boolean;
+    searchPlacesImpl?: typeof searchPlacesWithBaseline;
+    fetchSupplementImpl?: typeof fetchGooglePlaceSupplement;
+    fetchWebInfoImpl?: typeof fetchGroundedPublicWebInfo;
+    now?: Date;
   },
 ): Promise<AskFallbackResponse> {
   let transcript = (req.queryText ?? '').trim();
@@ -698,101 +760,200 @@ export async function handleAskFallback(
     );
   }
 
-  const place = await resolveTargetPlace(storage, transcript, req.placeId);
+  const now = options?.now ?? new Date();
+  const intent = detectAskIntent(transcript);
+  const inlinePreset = detectInlineProfilePreset(transcript);
+  const effectiveProfile: MobilityProfile =
+    inlinePreset && inlinePreset !== req.profile.preset
+      ? {
+          ...createProfileFromPreset(inlinePreset, req.language, req.profile.uid),
+          speechRate: req.profile.speechRate,
+          handsFree: req.profile.handsFree,
+        }
+      : req.profile;
+
+  const detectedDestinationQuery = extractDestinationQuery(transcript);
+  const place = await resolveTargetPlace(
+    storage,
+    transcript,
+    detectedDestinationQuery,
+    req.placeId,
+    options?.searchPlacesImpl,
+  );
 
   let answerText: string;
   let citedPlaceId: string | undefined;
   let citedEntranceId: string | undefined;
   let citedFindingId: string | undefined;
+  let companion: AskCompanionPayload;
 
   if (!place) {
-    answerText = buildNoPlaceReply(transcript, req.language);
+    answerText = buildNoPlaceReply(detectedDestinationQuery || transcript, effectiveProfile, req.language);
+    companion = buildAskCompanionPayload({
+      intent,
+      effectiveProfilePreset: effectiveProfile.preset,
+      detectedDestinationQuery,
+      language: req.language,
+      place: null,
+      entrances: [],
+      pulses: [],
+      googleSupplement: null,
+    });
   } else {
     citedPlaceId = place.placeId;
-    const entrances = await storage.repo.listEntrancesByPlace(place.placeId);
+    const [entrances, placePulses, googleSuppResult] = await Promise.all([
+      storage.repo.listEntrancesByPlace(place.placeId),
+      storage.repo.listActivePulsesByPlace(place.placeId),
+      (options?.fetchSupplementImpl ?? fetchGooglePlaceSupplement)(place.placeId, { now }),
+    ]);
 
-    if (entrances.length === 0) {
-      answerText = buildUnrecordedPlaceReply(place, req.language);
-    } else {
-      const rawRecords: HydratedEntranceRecord[] = await Promise.all(
-        entrances.map(async (entrance) => {
-          if (!entrance.latestAuditId) {
-            return {
-              card: buildEntranceSummaryCard(entrance, [], req.profile),
-              audit: null,
-              activeFindings: [],
-              positives: [],
-              unclear: [],
-            };
-          }
-          const audit = await storage.repo.getAudit(entrance.latestAuditId);
-          if (!audit || audit.status !== 'confirmed') {
-            return {
-              card: buildEntranceSummaryCard(entrance, [], req.profile),
-              audit: null,
-              activeFindings: [],
-              positives: [],
-              unclear: [],
-            };
-          }
-          const findings = await storage.repo.listFindingsByAudit(audit.auditId);
-          const activeFindings = findings.filter((f) => f.contributorVerdict !== 'rejected');
-          const card = buildEntranceSummaryCard(entrance, findings, req.profile, {
-            auditId: audit.auditId,
-            recordedAt: audit.recordedAt,
-            positives: audit.positives,
-            segments: audit.segments,
-            unclear: audit.unclear,
-            routeSummary: audit.routeSummary,
-            hasVideo: Boolean(audit.videoPath),
-          });
+    const confirmedAuditsForInfo: Array<{
+      audit: Audit;
+      entranceLabel: string;
+      confirmedAt?: string;
+    }> = [];
+
+    const rawRecords: HydratedEntranceRecord[] = await Promise.all(
+      entrances.map(async (entrance) => {
+        const livePulse = summarizeActivePulses(
+          placePulses.filter((p) => p.entranceId === entrance.entranceId),
+          now,
+        );
+        if (!entrance.latestAuditId) {
           return {
-            card,
-            audit,
-            activeFindings,
-            positives: audit.positives,
-            unclear: audit.unclear,
+            card: buildEntranceSummaryCard(entrance, [], effectiveProfile, { livePulse }),
+            audit: null,
+            activeFindings: [],
+            positives: [],
+            unclear: [],
           };
-        }),
+        }
+        const audit = await storage.repo.getAudit(entrance.latestAuditId);
+        if (!audit || audit.status !== 'confirmed') {
+          return {
+            card: buildEntranceSummaryCard(entrance, [], effectiveProfile, { livePulse }),
+            audit: null,
+            activeFindings: [],
+            positives: [],
+            unclear: [],
+          };
+        }
+        confirmedAuditsForInfo.push({
+          audit,
+          entranceLabel: entrance.label,
+          ...(entrance.latestConfirmedAt ? { confirmedAt: entrance.latestConfirmedAt } : {}),
+        });
+        const findings = await storage.repo.listFindingsByAudit(audit.auditId);
+        const activeFindings = findings.filter((f) => f.contributorVerdict !== 'rejected');
+        const card = buildEntranceSummaryCard(entrance, findings, effectiveProfile, {
+          auditId: audit.auditId,
+          recordedAt: audit.recordedAt,
+          positives: audit.positives,
+          segments: audit.segments,
+          unclear: audit.unclear,
+          routeSummary: audit.routeSummary,
+          hasVideo: Boolean(audit.videoPath),
+          livePulse,
+        });
+        return {
+          card,
+          audit,
+          activeFindings,
+          positives: audit.positives,
+          unclear: audit.unclear,
+        };
+      }),
+    );
+
+    const sortedCards = sortEntranceCardsBestFirst(rawRecords.map((r) => r.card));
+    const sortedRecords = sortedCards.map(
+      (c) => rawRecords.find((r) => r.card.entrance.entranceId === c.entrance.entranceId)!,
+    );
+    const auditedRecords = sortedRecords.filter((r) => r.audit !== null);
+    const blockedRecords = sortedRecords.filter((r) => r.card.verdict.status === 'not_usable');
+    const bestRecord = sortedRecords[0];
+
+    const hasConfirmedAudit = confirmedAuditsForInfo.length > 0;
+    const publicWebItem = !hasConfirmedAudit
+      ? await (options?.fetchWebInfoImpl ?? fetchGroundedPublicWebInfo)(place, {
+          now,
+          timeoutMs: 3200,
+        })
+      : null;
+
+    const effectivePlace = googleSuppResult?.place
+      ? {
+          ...place,
+          googleAccessibilityOptions: {
+            ...place.googleAccessibilityOptions,
+            ...googleSuppResult.place.googleAccessibilityOptions,
+          },
+        }
+      : place;
+
+    const latestInfo: LatestAvailableInformation = buildLatestAvailableInformation({
+      place: effectivePlace,
+      entrances: sortedCards,
+      audits: confirmedAuditsForInfo,
+      pulses: placePulses,
+      googleSupplement: googleSuppResult?.supplement ?? null,
+      publicWebItem,
+      now,
+    });
+
+    const overallVerdict: VerdictResult = bestRecord
+      ? bestRecord.card.verdict
+      : {
+          status: 'unknown',
+          oneLineReason: 'No verified entrance audit available yet.',
+          decidingFindings: [],
+          isStale: false,
+          daysSinceChecked: null,
+          checkedAt: null,
+        };
+
+    const bestEntranceId =
+      bestRecord && bestRecord.card.verdict.status !== 'unknown'
+        ? bestRecord.card.entrance.entranceId
+        : null;
+
+    const topics = detectTopics(transcript);
+    const allUnclear = Array.from(new Set(auditedRecords.flatMap((r) => r.unclear)));
+
+    if (entrances.length === 0 || auditedRecords.length === 0) {
+      answerText = buildUnrecordedPlaceReply(
+        effectivePlace,
+        effectiveProfile,
+        placePulses,
+        googleSuppResult?.supplement ?? null,
+        req.language,
       );
-
-      const sortedCards = sortEntranceCardsBestFirst(rawRecords.map((r) => r.card));
-      const sortedRecords = sortedCards.map(
-        (c) => rawRecords.find((r) => r.card.entrance.entranceId === c.entrance.entranceId)!,
-      );
-
-      const auditedRecords = sortedRecords.filter((r) => r.audit !== null);
-      const blockedRecords = sortedRecords.filter((r) => r.card.verdict.status === 'not_usable');
-      const bestRecord = sortedRecords[0]!;
-
+    } else {
       const gateResolution = resolveRequestedGate(transcript, sortedRecords);
-      const topics = detectTopics(transcript);
       const cue = DETAILS_CUE[req.language];
+      const topRecord = bestRecord!;
 
-      if (auditedRecords.length === 0) {
-        answerText = buildUnrecordedPlaceReply(place, req.language);
-      } else if (gateResolution.kind === 'unrecorded_gate') {
-        citedEntranceId = bestRecord.card.entrance.entranceId;
-        citedFindingId = bestRecord.card.verdict.decidingFindings[0]?.findingId;
-        const bestWord = VERDICT_WORD[req.language][bestRecord.card.verdict.status];
+      if (gateResolution.kind === 'unrecorded_gate') {
+        citedEntranceId = topRecord.card.entrance.entranceId;
+        citedFindingId = topRecord.card.verdict.decidingFindings[0]?.findingId;
+        const bestWord = VERDICT_WORD[req.language][topRecord.card.verdict.status];
         const blockedNote = formatBlockedEntrancesWarning(blockedRecords, undefined, req.language);
 
         if (req.language === 'hi') {
-          answerText = `${place.name} पर ${gateResolution.requestedGateLabel} अभी रिकॉर्ड नहीं किया गया है। सबसे बेहतर जाँचा गया गेट: ${bestRecord.card.entrance.label} (${bestWord})। ${blockedNote} ${cue}`
+          answerText = `${place.name} पर ${gateResolution.requestedGateLabel} अभी रिकॉर्ड नहीं किया गया है। सबसे बेहतर जाँचा गया गेट: ${topRecord.card.entrance.label} (${bestWord})। ${blockedNote} ${cue}`
             .replace(/\s+/g, ' ')
             .trim();
         } else if (req.language === 'mr') {
-          answerText = `${place.name} येथे ${gateResolution.requestedGateLabel} अद्याप नोंदवलेले नाही. सर्वोत्तम तपासलेले प्रवेशद्वार: ${bestRecord.card.entrance.label} (${bestWord}). ${blockedNote} ${cue}`
+          answerText = `${place.name} येथे ${gateResolution.requestedGateLabel} अद्याप नोंदवलेले नाही. सर्वोत्तम तपासलेले प्रवेशद्वार: ${topRecord.card.entrance.label} (${bestWord}). ${blockedNote} ${cue}`
             .replace(/\s+/g, ' ')
             .trim();
         } else {
-          answerText = `${gateResolution.requestedGateLabel} is not recorded for ${place.name}. Best checked entrance: ${bestRecord.card.entrance.label} (${bestWord} — ${bestRecord.card.verdict.oneLineReason}). ${blockedNote} ${cue}`
+          answerText = `${gateResolution.requestedGateLabel} is not recorded for ${place.name}. Best checked entrance: ${topRecord.card.entrance.label} (${bestWord} — ${topRecord.card.verdict.oneLineReason}). ${blockedNote} ${cue}`
             .replace(/\s+/g, ' ')
             .trim();
         }
       } else {
-        const targetRecord =
-          gateResolution.kind === 'matched' ? gateResolution.record : bestRecord;
+        const targetRecord = gateResolution.kind === 'matched' ? gateResolution.record : topRecord;
         citedEntranceId = targetRecord.card.entrance.entranceId;
         citedFindingId = targetRecord.card.verdict.decidingFindings[0]?.findingId;
 
@@ -917,6 +1078,22 @@ export async function handleAskFallback(
         }
       }
     }
+
+    companion = buildAskCompanionPayload({
+      intent,
+      effectiveProfilePreset: effectiveProfile.preset,
+      detectedDestinationQuery,
+      language: req.language,
+      place: effectivePlace,
+      overallVerdict,
+      bestEntranceId,
+      entrances: sortedCards,
+      pulses: placePulses,
+      googleSupplement: googleSuppResult?.supplement ?? null,
+      latestInfo,
+      requestedTopics: topics.map((t) => t.key),
+      unclearItems: allUnclear,
+    });
   }
 
   answerText = stripTimestampsForSpeech(answerText);
@@ -934,7 +1111,7 @@ export async function handleAskFallback(
         {
           text: answerText,
           language: req.language,
-          speechRate: req.profile.speechRate,
+          speechRate: effectiveProfile.speechRate,
         },
         storage,
         { client: options?.client },
@@ -953,5 +1130,6 @@ export async function handleAskFallback(
     ...(citedPlaceId ? { citedPlaceId } : {}),
     ...(citedEntranceId ? { citedEntranceId } : {}),
     ...(citedFindingId ? { citedFindingId } : {}),
+    companion,
   };
 }

@@ -4,7 +4,7 @@ import type {
   Session,
   ToolListUnion,
 } from '@google/genai';
-import type { LanguageCode, MobilityProfile } from '@accesspulse/shared';
+import type { AskCompanionPayload, LanguageCode, MobilityProfile } from '@accesspulse/shared';
 import {
   analyzeVisionSnapshot,
   askFallback,
@@ -40,6 +40,7 @@ export interface LiveSessionStatus {
   caption: string;
   lastAnswer: string;
   citations: VoiceCitations;
+  companion?: AskCompanionPayload;
   error?: string;
 }
 
@@ -66,6 +67,7 @@ export class AccessPulseLiveClient {
   private caption = '';
   private lastAnswer = '';
   private citations: VoiceCitations = {};
+  private companion?: AskCompanionPayload;
   private error?: string;
 
   private session: Session | null = null;
@@ -134,6 +136,7 @@ export class AccessPulseLiveClient {
       caption: this.caption,
       lastAnswer: this.lastAnswer,
       citations: { ...this.citations },
+      ...(this.companion ? { companion: this.companion } : {}),
       ...(this.error ? { error: this.error } : {}),
     });
   }
@@ -421,6 +424,7 @@ export class AccessPulseLiveClient {
     this.pendingTurnAnswer = '';
     this.lastBargeInText = '';
     this.citations = {};
+    this.companion = undefined;
 
     await this.playback.resume();
 
@@ -508,6 +512,7 @@ export class AccessPulseLiveClient {
     this.stopSpeaking();
     this.caption = '';
     this.citations = {};
+    this.companion = undefined;
 
     if (this.mode === 'live' && this.session) {
       try {
@@ -536,6 +541,7 @@ export class AccessPulseLiveClient {
     this.error = undefined;
     this.caption = '';
     this.citations = {};
+    this.companion = undefined;
     this.transcript = cleanQuestion || 'Camera snapshot shared';
     this.emit();
 
@@ -603,6 +609,7 @@ export class AccessPulseLiveClient {
   private async submitFallbackAudio(blob: Blob): Promise<void> {
     this.caption = '';
     this.citations = {};
+    this.companion = undefined;
     this.setState('connecting');
     const formData = new FormData();
     const ext = blob.type.includes('mp4') ? 'm4a' : 'webm';
@@ -649,12 +656,14 @@ export class AccessPulseLiveClient {
     citedPlaceId?: string;
     citedEntranceId?: string;
     citedFindingId?: string;
+    companion?: AskCompanionPayload;
   }): Promise<void> {
     if (response.transcript) {
       this.transcript = response.transcript;
     }
     this.lastAnswer = response.answerText;
     this.caption = response.answerText;
+    this.companion = response.companion;
     this.mergeCitations({
       ...(response.citedPlaceId ? { placeId: response.citedPlaceId } : {}),
       ...(response.citedEntranceId ? { entranceId: response.citedEntranceId } : {}),

@@ -71,6 +71,7 @@ export async function executeLiveToolCall(
               formattedAddress: summary.place.formattedAddress,
             },
             googleMapsBaseline: summary.googleMapsBaseline,
+            latestInfo: summary.latestInfo ?? null,
             overallVerdict: summary.overallVerdict,
             bestEntranceId: summary.bestEntranceId,
             entrances: summary.entrances.map((e) => ({

@@ -1,6 +1,7 @@
 import {
   encodeProfileQuery,
   type AccessPulseCheckIn,
+  type AskCompanionPayload,
   type Audit,
   type Entrance,
   type EntranceDetailResponse,
@@ -270,6 +271,7 @@ export interface AskFallbackResponse {
   citedPlaceId?: string;
   citedEntranceId?: string;
   citedFindingId?: string;
+  companion?: AskCompanionPayload;
 }
 
 export function askFallback(
@@ -318,6 +320,30 @@ export function submitEntrancePulse(
 ): Promise<{ pulse: AccessPulseCheckIn; livePulse: LivePulseSummary }> {
   return fetchJson<{ pulse: AccessPulseCheckIn; livePulse: LivePulseSummary }>(
     `/api/places/${encodeURIComponent(placeId)}/entrances/${encodeURIComponent(entranceId)}/pulses`,
+    {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload),
+    },
+  );
+}
+
+export function submitPlacePulse(
+  placeId: string,
+  payload: {
+    status: PulseStatus;
+    note?: string;
+    place?: {
+      name: string;
+      formattedAddress: string;
+      location: { lat: number; lng: number };
+      category?: string;
+      googleAccessibilityOptions?: Place['googleAccessibilityOptions'];
+    };
+  },
+): Promise<{ pulse: AccessPulseCheckIn; livePulse: LivePulseSummary; entranceId: string }> {
+  return fetchJson<{ pulse: AccessPulseCheckIn; livePulse: LivePulseSummary; entranceId: string }>(
+    `/api/places/${encodeURIComponent(placeId)}/pulses`,
     {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },

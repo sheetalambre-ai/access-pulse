@@ -261,7 +261,8 @@ describe('AccessPulse Agent B services & storage adapters', () => {
         },
         storage,
       );
-      expect(unknownRes.answerText.toLowerCase()).toContain('could not find');
+      expect(unknownRes.answerText.toLowerCase()).toContain('could not locate');
+      expect(unknownRes.answerText.toLowerCase()).toContain('cannot confirm');
       expect(unknownRes.citedPlaceId).toBeUndefined();
 
       const hiRes = await handleAskFallback(
@@ -473,9 +474,9 @@ describe('AccessPulse Agent B services & storage adapters', () => {
         },
         storage,
       );
-      expect(res.answerText).toContain('No verified entrance audit is available yet');
+      expect(res.answerText.toLowerCase()).toContain('no verified entrance audit is available yet');
       expect(res.answerText).toContain('Google Places');
-      expect(res.answerText).toContain('not been independently verified');
+      expect(res.answerText).toContain('cannot confirm');
       expect(res.answerText).toContain('available: wheelchair entrance');
       expect(res.answerText).toContain('not listed: accessible parking');
       expect(res.answerText).not.toContain('restroom');

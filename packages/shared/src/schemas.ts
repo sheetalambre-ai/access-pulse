@@ -220,3 +220,24 @@ export const LatestAvailableInformationSchema = z.object({
   items: z.array(ProvenanceInformationItemSchema),
   retrievedAt: z.string().min(1),
 });
+
+export const GoogleAccessibilityOptionsSchema = z.object({
+  wheelchairAccessibleEntrance: z.boolean().optional(),
+  wheelchairAccessibleParking: z.boolean().optional(),
+  wheelchairAccessibleRestroom: z.boolean().optional(),
+  wheelchairAccessibleSeating: z.boolean().optional(),
+});
+
+export const CreatePlacePulseRequestSchema = z.object({
+  status: PulseStatusSchema,
+  note: z.string().trim().max(240).optional(),
+  place: z
+    .object({
+      name: z.string().trim().min(1).max(200),
+      formattedAddress: z.string().trim().max(400).default(''),
+      location: GeoPointSchema,
+      category: z.string().trim().max(120).optional(),
+      googleAccessibilityOptions: GoogleAccessibilityOptionsSchema.optional(),
+    })
+    .optional(),
+});

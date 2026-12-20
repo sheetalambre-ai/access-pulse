@@ -24,6 +24,7 @@ import { useProfile } from '../lib/profile-context';
 import { useAccessibility } from '../lib/accessibility-context';
 import { useAnnouncer } from '../lib/live-region';
 import { CaptionedBanner } from '../components/CaptionedBanner';
+import { AskCompanionCard } from '../components/AskCompanionCard';
 import { useVoiceSession, speakWithFallback } from '../live';
 import { ASK_STRINGS } from './strings';
 
@@ -529,6 +530,7 @@ export function VoiceAskPanel({
       {(isThinking ||
         session.transcript ||
         session.caption ||
+        session.companion ||
         session.state === 'error' ||
         session.citations.placeId ||
         session.citations.entranceId) && (
@@ -586,7 +588,15 @@ export function VoiceAskPanel({
             </button>
           ) : null}
 
-          {(session.citations.placeId || session.citations.entranceId) && (
+          {session.companion && !isThinking && (
+            <AskCompanionCard
+              companion={session.companion}
+              language={language}
+              onNavigate={onCitedPlace}
+            />
+          )}
+
+          {!session.companion && (session.citations.placeId || session.citations.entranceId) && (
             <div className="flex flex-wrap gap-2 pt-0.5">
               {session.citations.placeId && !placeId && (
                 <Link

@@ -459,3 +459,99 @@ export interface ApiErrorResponse {
   code: string;
   details?: unknown;
 }
+
+/* =====================================================================
+ * Actionable Ask Mobility Companion Contracts
+ * ===================================================================== */
+
+export const ASK_INTENTS = [
+  'accessibility_check',
+  'directions_dropoff',
+  'entrance_selection',
+  'travel_planning',
+  'live_status',
+  'facility_questions',
+] as const;
+export type AskIntent = (typeof ASK_INTENTS)[number];
+
+export const ASK_DATA_COVERAGES = [
+  'verified',
+  'stale_verified',
+  'incomplete_verified',
+  'community_only',
+  'external_only',
+  'unavailable',
+] as const;
+export type AskDataCoverage = (typeof ASK_DATA_COVERAGES)[number];
+
+export type PossibleAccessPointKind =
+  | 'verified_entrance'
+  | 'google_entrance'
+  | 'google_dropoff'
+  | 'building_pin';
+
+export interface PossibleAccessPoint {
+  id: string;
+  label: string;
+  kind: PossibleAccessPointKind;
+  location: GeoPoint;
+  verified: boolean;
+  verdictStatus?: VerdictStatus;
+  note: string;
+  sourceType: InformationSourceType | 'unknown';
+}
+
+export interface AskFacilityQuestion {
+  id: string;
+  question: string;
+  reason: string;
+}
+
+export type DriverPinProvenance =
+  | 'verified_dropoff'
+  | 'google_places_unverified'
+  | 'building_pin_unverified';
+
+export interface AskDriverBrief {
+  en: string;
+  hi: string;
+  mr: string;
+  pinProvenance: DriverPinProvenance;
+  directionsUrl: string;
+  targetPoint: GeoPoint;
+}
+
+export type AskCompanionActionId =
+  | 'show_map'
+  | 'driver_handoff'
+  | 'facility_questions'
+  | 'latest_info'
+  | 'report_pulse'
+  | 'open_evidence'
+  | 'open_place'
+  | 'contribute_video';
+
+export interface AskCompanionAction {
+  id: AskCompanionActionId;
+  label: string;
+  emphasis: 'primary' | 'secondary' | 'optional';
+}
+
+export interface AskCompanionPayload {
+  intent: AskIntent;
+  dataCoverage: AskDataCoverage;
+  effectiveProfilePreset: ProfilePresetId;
+  detectedDestinationQuery?: string;
+  place?: Place;
+  overallVerdict?: VerdictResult;
+  bestEntranceId?: string | null;
+  entrances: EntranceSummaryCard[];
+  possiblePoints: PossibleAccessPoint[];
+  knownFacts: string[];
+  unknownItems: string[];
+  safetyDisclaimer: string;
+  facilityQuestions: AskFacilityQuestion[];
+  driverBrief?: AskDriverBrief;
+  latestInfo?: LatestAvailableInformation;
+  suggestedActions: AskCompanionAction[];
+}

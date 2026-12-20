@@ -10,6 +10,7 @@ export * from './places-service.js';
 export * from './live-token.js';
 export * from './tts-service.js';
 export * from './ask-fallback.js';
+export * from './ask-companion.js';
 export * from './pulse-service.js';
 export * from './remediation-service.js';
 export * from './rate-limit.js';
