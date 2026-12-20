@@ -534,7 +534,9 @@ export function buildAskCompanionPayload(input: BuildCompanionInput): AskCompani
       ? 'Verdict is calculated deterministically from human-reviewed route video. Always watch for temporary blockages on arrival.'
       : dataCoverage === 'stale_verified'
         ? 'Verified audit is older than 90 days. Confirm current conditions before departing.'
-        : 'Cannot confirm the entrance route is step-free or safe without verified video evidence. External Google Places badges and missing Pulse reports do not prove the full route is accessible.';
+        : dataCoverage === 'external_only'
+          ? 'Google Places accessibility data is treated as a verified baseline when no route video is uploaded yet, but there is no latest entrance video. An uploaded route video always overrides this if barriers exist.'
+          : 'Cannot confirm the entrance route is step-free or safe without verified video evidence. Missing Pulse reports do not prove the route is clear.';
 
   // Build ordered contextual actions tailored to intent & coverage
   const suggestedActions: AskCompanionAction[] = [];

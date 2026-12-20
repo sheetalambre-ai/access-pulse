@@ -137,6 +137,54 @@ export interface GoogleInfoWindowInstance {
   setContent(content: string | Node): void;
 }
 
+export interface GoogleStreetViewPov {
+  heading: number;
+  pitch: number;
+}
+
+export interface GoogleStreetViewPanoramaOptions {
+  pano?: string;
+  position?: GoogleLatLngLiteral;
+  pov?: GoogleStreetViewPov;
+  zoom?: number;
+  addressControl?: boolean;
+  fullscreenControl?: boolean;
+  motionTracking?: boolean;
+  motionTrackingControl?: boolean;
+  linksControl?: boolean;
+  panControl?: boolean;
+  enableCloseButton?: boolean;
+}
+
+export interface GoogleStreetViewPanoramaInstance {
+  setPano(pano: string): void;
+  setPov(pov: GoogleStreetViewPov): void;
+  setVisible(flag: boolean): void;
+}
+
+export interface GoogleStreetViewLocationRequest {
+  location: GoogleLatLngLiteral;
+  radius?: number;
+  source?: string;
+}
+
+export interface GoogleStreetViewPanoramaData {
+  location?: {
+    pano?: string;
+    description?: string;
+    latLng?: { lat(): number; lng(): number };
+  };
+  imageDate?: string;
+  copyright?: string;
+}
+
+export interface GoogleStreetViewServiceInstance {
+  getPanorama(
+    request: GoogleStreetViewLocationRequest,
+    callback: (data: GoogleStreetViewPanoramaData | null, status: string) => void,
+  ): void;
+}
+
 export interface GoogleMapsNamespace {
   Map: new (mapDiv: HTMLElement, opts?: GoogleMapOptions) => GoogleMapInstance;
   LatLngBounds: new () => GoogleLatLngBounds;
@@ -145,6 +193,15 @@ export interface GoogleMapsNamespace {
   InfoWindow: new (opts?: GoogleInfoWindowOptions) => GoogleInfoWindowInstance;
   Size: new (width: number, height: number) => GoogleMapsSize;
   Point: new (x: number, y: number) => GoogleMapsPoint;
+  StreetViewPanorama?: new (
+    container: HTMLElement,
+    opts?: GoogleStreetViewPanoramaOptions,
+  ) => GoogleStreetViewPanoramaInstance;
+  StreetViewService?: new () => GoogleStreetViewServiceInstance;
+  StreetViewSource?: {
+    DEFAULT?: string;
+    OUTDOOR?: string;
+  };
   event: {
     clearInstanceListeners(instance: object): void;
     addListenerOnce(

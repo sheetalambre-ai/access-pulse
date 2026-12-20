@@ -1,6 +1,6 @@
 import { useEffect, useState, type ReactNode } from 'react';
 import { Link, useLocation } from 'react-router-dom';
-import { Mic, Video, UserCircle2, Sparkles, Sun, Moon, LogIn, LogOut, WifiOff, Headphones, Accessibility } from 'lucide-react';
+import { Mic, Video, UserCircle2, Sparkles, Sun, Moon, LogIn, LogOut, WifiOff, Headphones, Accessibility, Compass } from 'lucide-react';
 import { PROFILE_PRESETS } from '@accesspulse/shared';
 import { useI18n } from '../lib/i18n';
 import { useProfile } from '../lib/profile-context';
@@ -54,6 +54,12 @@ function AppShellInner({ children }: { children: ReactNode }) {
         pathname.startsWith('/places') ||
         pathname.startsWith('/evidence') ||
         pathname.startsWith('/report'),
+    },
+    {
+      to: '/discover',
+      label: t('navDiscover'),
+      Icon: Compass,
+      active: pathname.startsWith('/discover'),
     },
     {
       to: '/capture',
@@ -233,7 +239,7 @@ function AppShellInner({ children }: { children: ReactNode }) {
         aria-label="Primary navigation"
         className="no-print ap-glass fixed bottom-0 left-0 right-0 z-30 border-t border-[var(--ap-border)] pb-[env(safe-area-inset-bottom)] md:hidden"
       >
-        <div className="mx-auto grid max-w-md grid-cols-3 px-2 py-1">
+        <div className="mx-auto grid max-w-md grid-cols-4 px-1 py-1">
           {navItems.map(({ to, label, Icon, active }) => (
             <Link
               key={to}

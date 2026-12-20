@@ -36,6 +36,7 @@ export type VoiceMode = 'live' | 'fallback';
 export interface LiveSessionStatus {
   state: LiveConnectionState;
   mode: VoiceMode;
+  turnId: number;
   transcript: string;
   caption: string;
   lastAnswer: string;
@@ -63,6 +64,7 @@ export class AccessPulseLiveClient {
 
   private state: LiveConnectionState = 'idle';
   private mode: VoiceMode = 'live';
+  private turnId = 0;
   private transcript = '';
   private caption = '';
   private lastAnswer = '';
@@ -132,6 +134,7 @@ export class AccessPulseLiveClient {
     this.onStatus({
       state: this.state,
       mode: this.mode,
+      turnId: this.turnId,
       transcript: this.transcript,
       caption: this.caption,
       lastAnswer: this.lastAnswer,
@@ -344,6 +347,9 @@ export class AccessPulseLiveClient {
     }
 
     if (content.outputTranscription?.text) {
+      if (!this.pendingTurnAnswer) {
+        this.turnId += 1;
+      }
       this.pendingTurnAnswer = `${this.pendingTurnAnswer}${content.outputTranscription.text}`;
       this.caption = this.pendingTurnAnswer.trim();
       this.lastAnswer = this.caption;
@@ -359,6 +365,9 @@ export class AccessPulseLiveClient {
         }
         this.playback.enqueueBase64Pcm(inlineData.data);
       } else if (part.text && !content.outputTranscription?.text) {
+        if (!this.pendingTurnAnswer) {
+          this.turnId += 1;
+        }
         this.pendingTurnAnswer = `${this.pendingTurnAnswer}${part.text}`;
         this.caption = this.pendingTurnAnswer.trim();
         this.lastAnswer = this.caption;
@@ -422,6 +431,7 @@ export class AccessPulseLiveClient {
     this.error = undefined;
     this.pendingTurnTranscript = '';
     this.pendingTurnAnswer = '';
+    this.turnId += 1;
     this.lastBargeInText = '';
     this.citations = {};
     this.companion = undefined;
@@ -510,6 +520,7 @@ export class AccessPulseLiveClient {
     }
 
     this.stopSpeaking();
+    this.turnId += 1;
     this.caption = '';
     this.citations = {};
     this.companion = undefined;
@@ -538,6 +549,7 @@ export class AccessPulseLiveClient {
 
     const cleanQuestion = question?.trim();
     this.stopSpeaking();
+    this.turnId += 1;
     this.error = undefined;
     this.caption = '';
     this.citations = {};

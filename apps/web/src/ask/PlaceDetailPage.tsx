@@ -11,6 +11,7 @@ import {
   MapPin,
   ShieldCheck,
   Video,
+  HandHelping,
 } from 'lucide-react';
 import {
   PROFILE_PRESETS,
@@ -33,6 +34,8 @@ import { EntranceWayfindingMap } from '../components/EntranceWayfindingMap';
 import { DriverHandoffCard } from '../components/DriverHandoffCard';
 import { AccessPulsePanel, PULSE_STATUS_META } from '../components/AccessPulsePanel';
 import { LatestAvailableInfoCard } from '../components/LatestAvailableInfoCard';
+import { VisualAccessDiscoverySection } from '../components/VisualAccessDiscoverySection';
+import { AssistanceRequestModal } from '../components/AssistanceRequestModal';
 import { EditorialMetricBar, SculptedMetricRing } from '../components/PulseVisuals';
 import { readVoicePrefs, speakWithFallback, stopSpeaking } from '../live';
 import { VoiceAskPanel } from './VoiceAskPanel';
@@ -80,6 +83,7 @@ export function PlaceDetailPage() {
   const [isSpeakingDetails, setIsSpeakingDetails] = useState(false);
   const [isLoadingAudio, setIsLoadingAudio] = useState(false);
   const [askSheetOpen, setAskSheetOpen] = useState(false);
+  const [assistanceModalOpen, setAssistanceModalOpen] = useState(false);
   const [selectedEntranceId, setSelectedEntranceId] = useState<string | null>(null);
 
   const askTriggerRef = useRef<HTMLButtonElement | null>(null);
@@ -192,6 +196,7 @@ export function PlaceDetailPage() {
     data.entrances.find((e) => e.entrance.entranceId === selectedEntranceId) ??
     data.entrances[0] ??
     null;
+  const hasVerifiedAudit = data.entrances.some((e) => Boolean(e.auditId));
 
   const handleHearDetails = async () => {
     if (isSpeakingDetails || isLoadingAudio) {
@@ -466,7 +471,23 @@ export function PlaceDetailPage() {
                       </div>
                     ))}
                   </dl>
+                  <button
+                    type="button"
+                    data-testid="place-request-verification-btn"
+                    onClick={() => setAssistanceModalOpen(true)}
+                    className="mt-2 inline-flex min-h-[48px] items-center gap-2 rounded-full border border-[var(--ap-primary)] bg-[var(--ap-primary-soft)] px-4 text-xs font-bold text-[var(--ap-primary)] transition-colors hover:bg-[var(--ap-primary)] hover:text-[var(--ap-primary-fg)]"
+                  >
+                    <HandHelping className="h-4 w-4 shrink-0" aria-hidden="true" />
+                    <span>Request verification for this place</span>
+                  </button>
                 </div>
+                <VisualAccessDiscoverySection
+                  place={data.place}
+                  hasVerifiedAudit={hasVerifiedAudit}
+                  captureUrl={captureUrl}
+                  profile={profile}
+                  language={language}
+                />
               </div>
             ) : (
               <div className="space-y-4">
@@ -575,6 +596,16 @@ export function PlaceDetailPage() {
               </div>
             )}
           </section>
+
+          {data.entrances.length > 0 && (
+            <VisualAccessDiscoverySection
+              place={data.place}
+              hasVerifiedAudit={hasVerifiedAudit}
+              captureUrl={captureUrl}
+              profile={profile}
+              language={language}
+            />
+          )}
         </div>
 
         {/* Right Column (Desktop Sticky Wayfinding Map & Driver Handoff Card) */}
@@ -644,6 +675,19 @@ export function PlaceDetailPage() {
           </div>
         </div>
       )}
+
+      <AssistanceRequestModal
+        open={assistanceModalOpen}
+        onClose={() => setAssistanceModalOpen(false)}
+        place={{
+          placeId: data.place.placeId,
+          name: data.place.name,
+          formattedAddress: data.place.formattedAddress,
+          location: data.place.location,
+        }}
+        profilePreset={profile.preset}
+        language={language}
+      />
     </div>
   );
 }

@@ -48,7 +48,9 @@ test.describe('Interactive Guided Product Tour, Provenance Filter & Marathi/Hind
       { name: 'desktop', width: 1440, height: 900 },
       { name: 'mobile', width: 390, height: 844 },
     ]) {
+      speakPayloads.length = 0;
       await page.setViewportSize({ width: vp.width, height: vp.height });
+      await page.addInitScript(() => localStorage.setItem('accesspulse_tour_seen_v1', 'true'));
       await page.goto('/');
 
       const trigger = page.getByTestId('start-interactive-tour-btn');
@@ -57,6 +59,7 @@ test.describe('Interactive Guided Product Tour, Provenance Filter & Marathi/Hind
 
       const dialog = page.getByTestId('interactive-tour-dialog');
       await expect(dialog).toBeVisible();
+      await expect(page.getByTestId('interactive-tour-auto-card')).toHaveCount(0);
       await page.evaluate(async () => {
         const anims = document
           .getAnimations({ subtree: true })
@@ -65,6 +68,8 @@ test.describe('Interactive Guided Product Tour, Provenance Filter & Marathi/Hind
       });
       await expect(page.getByTestId('tour-spotlight')).toBeVisible();
       await expect(page.getByTestId('tour-step-counter')).toContainText(/1 of/i);
+      // Audio starts immediately as soon as the interactive tour opens
+      await expect.poll(() => speakPayloads.length).toBeGreaterThanOrEqual(1);
       await assertDialogTouchTargets(page, 'interactive-tour-dialog');
 
       const axe = await new AxeBuilder({ page }).withTags(WCAG_TAGS).analyze();
@@ -76,11 +81,11 @@ test.describe('Interactive Guided Product Tour, Provenance Filter & Marathi/Hind
         `${vp.name} tour axe violations: ${JSON.stringify(serious.map((v) => v.id))}`,
       ).toEqual([]);
 
-      await page.getByTestId('tour-listen-btn').click();
-      await expect.poll(() => speakPayloads.length).toBeGreaterThanOrEqual(1);
-
+      // Moving to Next immediately triggers Step 2 audio
+      const countBeforeNext = speakPayloads.length;
       await page.getByTestId('tour-next-btn').click();
       await expect(page.getByTestId('tour-step-counter')).toContainText(/2 of/i);
+      await expect.poll(() => speakPayloads.length).toBeGreaterThan(countBeforeNext);
 
       await page.keyboard.press('Escape');
       await expect(dialog).toBeHidden();
@@ -94,6 +99,7 @@ test.describe('Interactive Guided Product Tour, Provenance Filter & Marathi/Hind
   });
 
   test('2. Video verified filter and provenance badges render clearly on Home', async ({ page }) => {
+    await page.addInitScript(() => localStorage.setItem('accesspulse_tour_seen_v1', 'true'));
     await page.goto('/');
     await expect(page.getByTestId('badge-video-verified').first()).toBeVisible();
 
@@ -150,7 +156,7 @@ test.describe('Interactive Guided Product Tour, Provenance Filter & Marathi/Hind
     // /ask redirects cleanly to / (Ask main page)
     await page.goto('/ask');
     await expect(page).toHaveURL(/\/$/);
-    await expect(page.getByRole('heading', { level: 1 })).toContainText(/Ask about a place/i);
+    await expect(page.getByRole('heading', { level: 1 })).toContainText(/Hey traveller, where are you headed/i);
     await expect(page.getByTestId('tour-voice-orb')).toBeVisible();
     await expect(page.getByTestId('tour-ask-omnibar')).toBeVisible();
 
@@ -158,21 +164,25 @@ test.describe('Interactive Guided Product Tour, Provenance Filter & Marathi/Hind
       { name: 'desktop', width: 1440, height: 900 },
       { name: 'mobile', width: 390, height: 844 },
     ]) {
+      speakPayloads.length = 0;
       await page.setViewportSize({ width: vp.width, height: vp.height });
       await page.evaluate(() => localStorage.removeItem('accesspulse_tour_seen_v1'));
       await page.goto('/');
 
-      // Interactive tutorial visibly appears on its own without clicking any button
-      const autoCard = page.getByTestId('interactive-tour-auto-card');
-      await expect(autoCard).toBeVisible({ timeout: 5_000 });
+      // Interactive spotlight tour opens automatically on first visit (inline card removed)
+      const dialog = page.getByTestId('interactive-tour-dialog');
+      await expect(dialog).toBeVisible({ timeout: 5_000 });
+      await expect(page.getByTestId('interactive-tour-auto-card')).toHaveCount(0);
       await page.evaluate(async () => {
         const anims = document
           .getAnimations({ subtree: true })
           .filter((a) => a.effect?.getTiming().iterations !== Infinity);
         await Promise.all(anims.map((a) => a.finished.catch(() => undefined)));
       });
-      await expect(autoCard.getByTestId('tour-step-counter')).toContainText(/1 of/i);
-      await assertDialogTouchTargets(page, 'interactive-tour-auto-card');
+      await expect(page.getByTestId('tour-spotlight')).toBeVisible();
+      await expect(dialog.getByTestId('tour-step-counter')).toContainText(/1 of/i);
+      await expect.poll(() => speakPayloads.length).toBeGreaterThanOrEqual(1);
+      await assertDialogTouchTargets(page, 'interactive-tour-dialog');
 
       const axe = await new AxeBuilder({ page }).withTags(WCAG_TAGS).analyze();
       const serious = axe.violations.filter(
@@ -180,7 +190,7 @@ test.describe('Interactive Guided Product Tour, Provenance Filter & Marathi/Hind
       );
       expect(
         serious,
-        `${vp.name} auto-tour axe violations: ${JSON.stringify(serious.map((v) => v.id))}`,
+        `${vp.name} tour axe violations: ${JSON.stringify(serious.map((v) => v.id))}`,
       ).toEqual([]);
 
       const overflow = await page.evaluate(
@@ -188,20 +198,18 @@ test.describe('Interactive Guided Product Tour, Provenance Filter & Marathi/Hind
       );
       expect(overflow).toBeLessThanOrEqual(1);
 
-      // Listen plays audio cleanly
-      await autoCard.getByTestId('tour-listen-btn').click();
-      await expect.poll(() => speakPayloads.length).toBeGreaterThanOrEqual(1);
-
-      // Step forward
-      await autoCard.getByTestId('tour-next-btn').click();
-      await expect(autoCard.getByTestId('tour-step-counter')).toContainText(/2 of/i);
+      // Step forward immediately triggers next step audio
+      const beforeNext = speakPayloads.length;
+      await dialog.getByTestId('tour-next-btn').click();
+      await expect(dialog.getByTestId('tour-step-counter')).toContainText(/2 of/i);
+      await expect.poll(() => speakPayloads.length).toBeGreaterThan(beforeNext);
 
       // Dismiss and confirm it stays hidden after reload
-      await autoCard.getByTestId('tour-close-btn').click();
-      await expect(autoCard).toBeHidden();
+      await dialog.getByTestId('tour-close-btn').click();
+      await expect(dialog).toBeHidden();
       await page.reload();
       await page.waitForTimeout(600);
-      await expect(page.getByTestId('interactive-tour-auto-card')).toBeHidden();
+      await expect(page.getByTestId('interactive-tour-dialog')).toBeHidden();
 
       // Relaunch anytime via prominent hero button
       await page.getByTestId('hero-interactive-tour-btn').click();

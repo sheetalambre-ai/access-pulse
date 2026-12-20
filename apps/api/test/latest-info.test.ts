@@ -115,7 +115,9 @@ describe('Provenance-aware Latest Available Information (all 9 required scenario
     expect(info.recommendedDropOffPoint).toEqual({ lat: 18.5202, lng: 73.8404 });
     expect(info.dropOffSourceType).toBe('google_places');
     const gp = info.items.find((i) => i.sourceType === 'google_places')!;
-    expect(gp.verificationStatus).toBe('external_unverified');
+    expect(gp.verificationStatus).toBe('verified');
+    expect(gp.summary).toContain('Google Places suggests');
+    expect(gp.summary).toContain('no latest entrance video yet');
     expect(gp.observedAt).toBeUndefined();
     expect(gp.publishedAt).toBeUndefined();
     expect(gp.retrievedAt).toBe(NOW.toISOString());

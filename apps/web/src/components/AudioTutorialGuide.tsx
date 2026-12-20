@@ -529,6 +529,7 @@ export function AudioTutorialGuide({
   const closeBtnRef = useRef<HTMLButtonElement>(null);
   const previousFocusRef = useRef<HTMLElement | null>(null);
   const tourSessionRef = useRef(0);
+  const autoStartedOpenRef = useRef(false);
 
   const [guideLang, setGuideLang] = useState<LanguageCode>(language);
   const [stepIndex, setStepIndex] = useState(() =>
@@ -551,9 +552,13 @@ export function AudioTutorialGuide({
 
   // Sync language & starting step whenever modal opens
   useEffect(() => {
-    if (!open) return;
+    if (!open) {
+      autoStartedOpenRef.current = false;
+      return;
+    }
+    const clampedStart = Math.max(0, Math.min(4, initialStep));
     setGuideLang(language);
-    setStepIndex(Math.max(0, Math.min(4, initialStep)));
+    setStepIndex(clampedStart);
     setCaption('');
     setAudioMode('idle');
     setTourPlaying(false);
@@ -633,6 +638,15 @@ export function AudioTutorialGuide({
     void speakSingleStep(stepIndex, guideLang, sessionId);
   }, [audioMode, guideLang, speakSingleStep, stepIndex, stopAudio, tourPlaying]);
 
+  // Immediately enable audio when the Audio Guide opens; pauses on Stop, Next, or Close.
+  useEffect(() => {
+    if (!open || autoStartedOpenRef.current) return;
+    autoStartedOpenRef.current = true;
+    const clampedStart = Math.max(0, Math.min(4, initialStep));
+    const sessionId = ++tourSessionRef.current;
+    void speakSingleStep(clampedStart, language, sessionId);
+  }, [initialStep, language, open, speakSingleStep]);
+
   const handlePlayAll = useCallback(async () => {
     if (tourPlaying) {
       stopAudio();
@@ -660,13 +674,14 @@ export function AudioTutorialGuide({
       stopAudio();
       const clamped = Math.max(0, Math.min(totalSteps - 1, nextIndex));
       setStepIndex(clamped);
-      setCaption('');
       const target = copy.steps[clamped];
       if (target) {
         announce(`${copy.stepOf(clamped + 1, totalSteps)}: ${target.title}`);
+        const sessionId = ++tourSessionRef.current;
+        void speakSingleStep(clamped, guideLang, sessionId);
       }
     },
-    [announce, copy, stopAudio, totalSteps],
+    [announce, copy, guideLang, speakSingleStep, stopAudio, totalSteps],
   );
 
   const handleLanguageChange = useCallback(

@@ -1,5 +1,6 @@
 import type { MobilityProfile } from '@accesspulse/shared';
 import {
+  discoverAccessiblePlaces,
   getEntranceDetail,
   getFindingDetail,
   getPlacePulses,
@@ -46,7 +47,15 @@ export async function executeLiveToolCall(
               name: p.name,
               formattedAddress: p.formattedAddress,
               category: p.category,
-              googleMapsWheelchairEntrance: p.googleAccessibilityOptions.wheelchairAccessibleEntrance,
+              existsOnGooglePlaces: true,
+              hasUploadedEntranceVideo: Boolean(p.hasVerifiedAudit),
+              verifiedEntranceCount: p.verifiedEntranceCount ?? 0,
+              googleMapsWheelchairEntrance: p.googleAccessibilityOptions.wheelchairAccessibleEntrance ?? null,
+              googleMapsParking: p.googleAccessibilityOptions.wheelchairAccessibleParking ?? null,
+              googleMapsRestroom: p.googleAccessibilityOptions.wheelchairAccessibleRestroom ?? null,
+              googlePlacesTreatedAsVerifiedBaseline:
+                !p.hasVerifiedAudit &&
+                p.googleAccessibilityOptions.wheelchairAccessibleEntrance !== undefined,
             })),
           },
           citations: firstPlace ? { placeId: firstPlace.placeId } : {},
@@ -63,6 +72,12 @@ export async function executeLiveToolCall(
         }
         const summary = await getPlaceSummary(placeId, profile);
         const topFindingId = summary.entrances[0]?.topFindings[0]?.findingId;
+        const hasUploadedEntranceVideo = summary.entrances.some(
+          (e) => Boolean(e.auditId) && e.verdict.status !== 'unknown',
+        );
+        const hasGoogleVsBlockedEntranceConflict =
+          summary.googleMapsBaseline.wheelchairAccessibleEntrance === true &&
+          summary.entrances.some((e) => e.verdict.status === 'not_usable');
         return {
           response: {
             place: {
@@ -70,6 +85,13 @@ export async function executeLiveToolCall(
               name: summary.place.name,
               formattedAddress: summary.place.formattedAddress,
             },
+            existsOnGooglePlaces: true,
+            hasUploadedEntranceVideo,
+            googlePlacesTreatedAsVerifiedBaseline:
+              !hasUploadedEntranceVideo &&
+              summary.googleMapsBaseline.wheelchairAccessibleEntrance !== undefined,
+            googleVsVerifiedConflict: summary.latestInfo?.conflictNotice ?? null,
+            hasGoogleVsBlockedEntranceConflict,
             googleMapsBaseline: summary.googleMapsBaseline,
             latestInfo: summary.latestInfo ?? null,
             overallVerdict: summary.overallVerdict,
@@ -179,6 +201,53 @@ export async function executeLiveToolCall(
             recentPulses: pulses.slice(0, 5),
           },
           citations: { placeId },
+        };
+      }
+
+      case 'discover_accessible_places': {
+        const query = asStringArg(args, 'query');
+        const radiusRaw = args?.radiusMeters;
+        const radiusMeters =
+          typeof radiusRaw === 'number' && Number.isFinite(radiusRaw)
+            ? Math.max(500, Math.min(25000, Math.round(radiusRaw)))
+            : undefined;
+        const discovery = await discoverAccessiblePlaces({
+          query,
+          profile,
+          ...(radiusMeters ? { radiusMeters } : {}),
+        });
+        const first = discovery.results[0];
+        return {
+          response: {
+            category: discovery.scenario.categoryLabel,
+            confirmedCount: discovery.confirmedCount,
+            partialCount: discovery.partialCount,
+            unknownCount: discovery.unknownCount,
+            knownBarrierCount: discovery.knownBarrierCount,
+            assistanceRecommended: discovery.assistanceRecommended,
+            safetyDisclaimer: discovery.safetyDisclaimer,
+            results: discovery.results.slice(0, 5).map((r) => ({
+              placeId: r.place.placeId,
+              name: r.place.name,
+              formattedAddress: r.place.formattedAddress,
+              classification: r.classification,
+              distanceMeters: r.distanceMeters,
+              explanation: r.explanation,
+              existsOnGooglePlaces: true,
+              hasUploadedEntranceVideo: r.matchingAttributes.some(
+                (a) => a.sourceType === 'verified_audit',
+              ) || Boolean(r.overallVerdict && r.overallVerdict.checkedAt),
+              googleMapsWheelchairEntrance:
+                r.place.googleAccessibilityOptions.wheelchairAccessibleEntrance ?? null,
+              googleAccessibilityOptions: r.place.googleAccessibilityOptions,
+              googleVsVerifiedConflict:
+                r.place.googleAccessibilityOptions.wheelchairAccessibleEntrance === true &&
+                r.classification === 'known_barrier',
+              matchedRequirements: r.matchingAttributes.map((a) => a.label),
+              missingRequirements: r.missingOrUnverifiedAttributes.map((a) => a.label),
+            })),
+          },
+          citations: first ? { placeId: first.place.placeId } : {},
         };
       }
 

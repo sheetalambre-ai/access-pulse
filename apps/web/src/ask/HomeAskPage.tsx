@@ -21,6 +21,7 @@ import type { Place } from '@accesspulse/shared';
 import { searchPlaces } from '../lib/api';
 import { useI18n } from '../lib/i18n';
 import { useAccessibility } from '../lib/accessibility-context';
+import { useAuth } from '../lib/auth-context';
 import { useTutorial } from '../lib/tutorial-context';
 import { useAnnouncer } from '../lib/live-region';
 import { StatusCard } from '../components/StatusCard';
@@ -58,6 +59,7 @@ function readCachedPlaces(): Place[] {
 
 export function HomeAskPage() {
   const { language, t } = useI18n();
+  const { user } = useAuth();
   const { prefs, setLowVisionMode } = useAccessibility();
   const { startTour } = useTutorial();
   const { announce } = useAnnouncer();
@@ -108,20 +110,20 @@ export function HomeAskPage() {
     : places;
 
   return (
-    <div className="space-y-7 pb-6 sm:space-y-8">
+    <div className="space-y-10 pb-12 sm:space-y-12 sm:pb-14">
       {/* Gemini-style Conversational Hero Stage (Main Ask Page) */}
       <section className="mx-auto max-w-3xl space-y-3.5 pt-0.5 sm:space-y-4 sm:pt-1 md:flex md:min-h-[calc(100dvh-9.5rem)] md:flex-col md:justify-center">
         <div className="ap-animate-fade-up space-y-2 text-center">
-          <div className="flex flex-wrap items-center justify-center gap-2">
-            <p className="ap-secondary-detail inline-flex items-center gap-1.5 rounded-full border border-[var(--ap-primary)]/20 bg-[var(--ap-primary-soft)] px-3.5 py-1 text-xs font-bold tracking-wide text-[var(--ap-primary)]">
-              <Sparkles className="h-3.5 w-3.5" aria-hidden="true" />
+          <div className="flex flex-wrap items-center justify-center gap-2.5">
+            <p className="ap-secondary-detail inline-flex min-h-[48px] w-full items-center justify-center gap-1.5 rounded-full border border-[var(--ap-primary)]/20 bg-[var(--ap-primary-soft)] px-4 text-xs font-bold tracking-wide text-[var(--ap-primary)] sm:w-[216px]">
+              <Sparkles className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
               <span>Accessibility Intelligence</span>
             </p>
             <button
               type="button"
               data-testid="hero-interactive-tour-btn"
               onClick={startTour}
-              className="inline-flex min-h-[48px] items-center gap-1.5 rounded-full border border-[var(--ap-primary-border)] bg-[var(--ap-surface)] px-3.5 text-xs font-bold text-[var(--ap-primary)] shadow-[var(--ap-shadow-xs)] transition-colors hover:border-[var(--ap-primary)] hover:bg-[var(--ap-primary-soft)]"
+              className="inline-flex min-h-[48px] w-full items-center justify-center gap-1.5 rounded-full border border-[var(--ap-primary-border)] bg-[var(--ap-surface)] px-4 text-xs font-bold text-[var(--ap-primary)] shadow-[var(--ap-shadow-xs)] transition-colors hover:border-[var(--ap-primary)] hover:bg-[var(--ap-primary-soft)] sm:w-[216px]"
             >
               <Compass className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
               <span>
@@ -141,7 +143,7 @@ export function HomeAskPage() {
                 setLowVisionMode(next);
                 announce(next ? 'Low Vision Mode enabled' : 'Low Vision Mode turned off');
               }}
-              className={`inline-flex min-h-[48px] items-center gap-1.5 rounded-full border px-3.5 text-xs font-bold transition-colors ${
+              className={`inline-flex min-h-[48px] w-full items-center justify-center gap-1.5 rounded-full border px-4 text-xs font-bold transition-colors sm:w-[216px] ${
                 prefs.lowVisionMode
                   ? 'border-[var(--ap-primary)] bg-[var(--ap-primary)] text-[var(--ap-primary-fg)]'
                   : 'border-[var(--ap-border-strong)]/60 bg-[var(--ap-surface)] text-[var(--ap-text)] hover:border-[var(--ap-primary)]'
@@ -152,9 +154,13 @@ export function HomeAskPage() {
             </button>
           </div>
           <h1 className="text-3xl font-extrabold tracking-tight text-[var(--ap-text)] sm:text-4xl lg:text-[2.5rem] lg:leading-[1.15]">
-            <span className="ap-text-gradient ap-gradient-animated">{t('askHeroTitle')}</span>
+            <span className="ap-text-gradient ap-gradient-animated">
+              {user?.displayName && language === 'en'
+                ? `Hi ${user.displayName.split(' ')[0]}, where are you headed?`
+                : t('askHeroTitle')}
+            </span>
           </h1>
-          <p className="ap-secondary-detail mx-auto max-w-xl text-sm text-[var(--ap-text-muted)] sm:text-base">
+          <p className="ap-secondary-detail mx-auto max-w-2xl text-sm leading-relaxed text-[var(--ap-text-muted)] sm:text-base">
             {t('askHeroSubtitle')}
           </p>
         </div>
@@ -163,16 +169,26 @@ export function HomeAskPage() {
           <VoiceAskPanel />
         </div>
 
-        {/* Inline zero-overlap portal slot for the auto-visible Interactive Tour on all viewports */}
-        <div id="ap-auto-tour-slot" className="empty:hidden" />
-
-        <PulseWaveRibbon className="mx-auto -mt-1 h-12 max-w-4xl opacity-90 sm:h-14" />
+        <PulseWaveRibbon className="mt-2 h-12 w-full opacity-90 sm:h-14" />
 
         {/* Subtle below-the-fold quick jumps so Ask owns the main viewport */}
         <div
           aria-label="Quick sections"
           className="ap-secondary-detail flex flex-wrap items-center justify-center gap-2 pt-1"
         >
+          <Link
+            to="/discover"
+            className="inline-flex min-h-[48px] items-center gap-1.5 rounded-full border border-[var(--ap-primary-border)] bg-[var(--ap-primary-soft)] px-4 text-xs font-bold text-[var(--ap-primary)] shadow-[var(--ap-shadow-xs)] transition-colors hover:bg-[var(--ap-primary)] hover:text-[var(--ap-primary-fg)]"
+          >
+            <Compass className="h-3.5 w-3.5" aria-hidden="true" />
+            <span>
+              {language === 'hi'
+                ? 'आसपास के स्थान खोजें'
+                : language === 'mr'
+                  ? 'जवळची ठिकाणे शोधा'
+                  : 'Discover nearby places'}
+            </span>
+          </Link>
           <a
             href="#checked-places"
             className="inline-flex min-h-[48px] items-center gap-1.5 rounded-full border border-[var(--ap-border)] bg-[var(--ap-surface)]/85 px-4 text-xs font-semibold text-[var(--ap-text-secondary)] shadow-[var(--ap-shadow-xs)] transition-colors hover:border-[var(--ap-primary)] hover:text-[var(--ap-primary)]"
@@ -225,9 +241,9 @@ export function HomeAskPage() {
         id="checked-places"
         aria-labelledby="recent-heading"
         data-testid="tour-places-grid"
-        className="ap-animate-fade-up ap-stagger-3 scroll-mt-24 space-y-5"
+        className="ap-animate-fade-up ap-stagger-3 scroll-mt-24 space-y-6"
       >
-        <div className="flex flex-col gap-3 border-t border-[var(--ap-border)] pt-5 lg:flex-row lg:items-center lg:justify-between">
+        <div className="flex flex-col gap-3 border-t border-[var(--ap-border)] pt-8 sm:pt-9 lg:flex-row lg:items-center lg:justify-between">
           <div className="flex flex-wrap items-center gap-2.5">
             <h2
               id="recent-heading"
@@ -332,7 +348,7 @@ export function HomeAskPage() {
             )}
 
             <ul
-              className={`grid gap-4 ${
+              className={`grid gap-5 ${
                 showMap
                   ? 'grid-cols-1 sm:grid-cols-2 lg:col-span-7'
                   : 'grid-cols-1 md:grid-cols-2 lg:grid-cols-3'
@@ -355,7 +371,7 @@ export function HomeAskPage() {
                   >
                     <Link
                       to={`/places/${place.placeId}`}
-                      className="ap-card ap-card-interactive group flex h-full min-h-[120px] flex-col justify-between gap-4 p-5"
+                      className="ap-card ap-card-interactive group flex h-full flex-col p-5 sm:p-6"
                     >
                       <div className="flex items-start justify-between gap-3">
                         <span
@@ -372,7 +388,7 @@ export function HomeAskPage() {
                         </span>
                       </div>
 
-                      <div className="min-w-0 space-y-1">
+                      <div className="mt-4 min-w-0 flex-1 space-y-1.5">
                         <p className="text-base font-bold leading-snug text-[var(--ap-text)] sm:text-lg">
                           {place.name}
                         </p>
@@ -381,7 +397,7 @@ export function HomeAskPage() {
                         </p>
                       </div>
 
-                      <div className="flex flex-wrap items-center gap-1.5 pt-1">
+                      <div className="mt-5 flex flex-wrap items-center gap-2 border-t border-[var(--ap-border)]/60 pt-3.5">
                         {place.hasVerifiedAudit ? (
                           <span
                             data-testid="badge-video-verified"

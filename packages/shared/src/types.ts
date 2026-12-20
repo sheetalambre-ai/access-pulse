@@ -555,3 +555,310 @@ export interface AskCompanionPayload {
   latestInfo?: LatestAvailableInformation;
   suggestedActions: AskCompanionAction[];
 }
+
+/* =====================================================================
+ * Visual Access Discovery — External Visual Evidence Contracts
+ * ===================================================================== */
+
+export const VISUAL_EVIDENCE_SOURCE_TYPES = [
+  'google_street_view',
+  'google_places_photo',
+  'youtube_public_video',
+  'user_camera_assist',
+] as const;
+export type VisualEvidenceSourceType = (typeof VISUAL_EVIDENCE_SOURCE_TYPES)[number];
+
+export const VISUAL_DISCOVERY_STATUSES = [
+  'available',
+  'no_coverage',
+  'unavailable',
+  'error',
+] as const;
+export type VisualDiscoveryStatus = (typeof VISUAL_DISCOVERY_STATUSES)[number];
+
+export const VISION_FEATURE_CATEGORIES = [
+  'steps',
+  'kerb',
+  'ramp',
+  'obstruction',
+  'doorway',
+  'surface',
+  'lighting',
+  'other',
+] as const;
+export type VisionFeatureCategory = (typeof VISION_FEATURE_CATEGORIES)[number];
+
+export interface VisualEvidenceAttribution {
+  displayName: string;
+  uri?: string;
+  photoUri?: string;
+}
+
+export interface VisualEvidenceProvenance {
+  sourceType: VisualEvidenceSourceType;
+  sourceName: string;
+  sourceUrl?: string;
+  externalId?: string;
+  capturedAt?: string;
+  publishedAt?: string;
+  retrievedAt: string;
+  attributions: VisualEvidenceAttribution[];
+  verificationStatus: VerificationStatus;
+  limitations: string[];
+}
+
+export interface StreetViewPointCheck {
+  label: string;
+  requestedLocation: GeoPoint;
+  status: 'available' | 'no_coverage' | 'api_not_enabled' | 'error';
+  panoId?: string;
+  location?: GeoPoint;
+  imageryDate?: string;
+  isOutdated?: boolean;
+  monthsOld?: number | null;
+  copyright?: string;
+  provenance: VisualEvidenceProvenance;
+}
+
+export interface PlacePhotoReference {
+  photoId: string;
+  photoName: string;
+  proxyUrl: string;
+  widthPx?: number;
+  heightPx?: number;
+  googleMapsUri?: string;
+  flagContentUri?: string;
+  provenance: VisualEvidenceProvenance;
+}
+
+export interface PublicVideoReference {
+  videoId: string;
+  title: string;
+  channelTitle: string;
+  channelId?: string;
+  embedUrl: string;
+  watchUrl: string;
+  thumbnailUrl?: string;
+  publishedAt?: string;
+  provenance: VisualEvidenceProvenance;
+}
+
+export interface VisualAccessDiscoveryResponse {
+  placeId: string;
+  placeName: string;
+  hasVerifiedAudit: boolean;
+  retrievedAt: string;
+  safetyDisclaimer: string;
+  streetView: {
+    status: VisualDiscoveryStatus;
+    note: string;
+    allowClientMapsFallback: boolean;
+    points: StreetViewPointCheck[];
+  };
+  photos: {
+    status: VisualDiscoveryStatus;
+    note: string;
+    items: PlacePhotoReference[];
+  };
+  publicVideos: {
+    status: VisualDiscoveryStatus;
+    note: string;
+    items: PublicVideoReference[];
+  };
+  cameraAssist: {
+    available: boolean;
+    recommended: boolean;
+    note: string;
+    limitations: string[];
+  };
+}
+
+export interface VisionAssistVisibleFeature {
+  category: VisionFeatureCategory;
+  observation: string;
+  isMeasurement: false;
+}
+
+export interface VisionAssistResponse {
+  answerText: string;
+  detectedHazards: string[];
+  modelId: string;
+  visibleFeatures?: VisionAssistVisibleFeature[];
+  observations?: string[];
+  limitations?: string[];
+  provenance?: VisualEvidenceProvenance;
+}
+
+/* =====================================================================
+ * Scenario-Based Accessible Place Discovery & Assistance Requests
+ * ===================================================================== */
+
+export const DISCOVERY_CATEGORIES = [
+  'hospital',
+  'bank',
+  'restaurant',
+  'food_court',
+  'mall',
+  'railway_station',
+  'metro_station',
+  'government_office',
+  'pharmacy',
+  'public_building',
+  'cafe',
+  'atm',
+  'other',
+] as const;
+export type DiscoveryCategory = (typeof DISCOVERY_CATEGORIES)[number];
+
+export const ACCESSIBILITY_ATTRIBUTE_KEYS = [
+  'step_free_entrance',
+  'accessible_parking',
+  'accessible_restroom',
+  'accessible_seating',
+  'lift_elevator',
+  'wide_doorway',
+  'handrails',
+  'tactile_paving',
+  'good_lighting',
+  'ramp_access',
+] as const;
+export type AccessibilityAttributeKey = (typeof ACCESSIBILITY_ATTRIBUTE_KEYS)[number];
+
+export const ATTRIBUTE_MATCH_STATES = [
+  'confirmed_present',
+  'confirmed_absent',
+  'unknown',
+  'conflicting_or_outdated',
+] as const;
+export type AttributeMatchState = (typeof ATTRIBUTE_MATCH_STATES)[number];
+
+export const DISCOVERY_RESULT_CLASSIFICATIONS = [
+  'confirmed_match',
+  'partial_match',
+  'unknown',
+  'known_barrier',
+] as const;
+export type DiscoveryResultClassification = (typeof DISCOVERY_RESULT_CLASSIFICATIONS)[number];
+
+export const ASSISTANCE_REQUEST_STATUSES = [
+  'requested',
+  'assigned',
+  'evidence_submitted',
+  'reviewed',
+  'resolved',
+] as const;
+export type AssistanceRequestStatus = (typeof ASSISTANCE_REQUEST_STATUSES)[number];
+
+export interface AttributeEvaluation {
+  key: AccessibilityAttributeKey;
+  label: string;
+  required: boolean;
+  state: AttributeMatchState;
+  sourceType: InformationSourceType | 'unknown';
+  sourceName: string;
+  observedAt?: string;
+  retrievedAt: string;
+  explanation: string;
+}
+
+export interface ParsedDiscoveryScenario {
+  rawQuery: string;
+  category: DiscoveryCategory;
+  categoryLabel: string;
+  googleIncludedTypes: string[];
+  profilePreset: ProfilePresetId;
+  profileExplicitlySpecified: boolean;
+  requiredAttributes: AccessibilityAttributeKey[];
+  radiusMeters: number;
+  locationQuery?: string;
+  openNowOnly?: boolean;
+  parserSource: 'gemini' | 'deterministic';
+  notes?: string[];
+}
+
+export interface DiscoveryPlaceResult {
+  place: Place;
+  distanceMeters: number | null;
+  classification: DiscoveryResultClassification;
+  matchScore: number;
+  evidenceCompletenessScore: number;
+  explanation: string;
+  matchingAttributes: AttributeEvaluation[];
+  missingOrUnverifiedAttributes: AttributeEvaluation[];
+  conflictingOrBarrierAttributes: AttributeEvaluation[];
+  allAttributes: AttributeEvaluation[];
+  overallVerdict?: VerdictResult;
+  bestEntranceId?: string | null;
+  possibleEntrances: PossibleAccessPoint[];
+  livePulseSummary?: {
+    activeCount: number;
+    consensusStatus: PulseStatus | null;
+    latestCreatedAt?: string;
+  };
+  contact?: {
+    phoneNumber?: string;
+    websiteUri?: string;
+    googleMapsUri?: string;
+    openNow?: boolean;
+    weekdayDescriptions?: string[];
+  };
+  photoPreview?: {
+    proxyUrl: string;
+    attributionDisplayName: string;
+    attributionUri?: string;
+  };
+  evidenceTimestamps: {
+    verifiedAuditAt?: string;
+    latestPulseAt?: string;
+    googleRetrievedAt: string;
+  };
+}
+
+export interface ScenarioDiscoveryResponse {
+  scenario: ParsedDiscoveryScenario;
+  searchCenter: GeoPoint;
+  searchCenterLabel: string;
+  totalCandidates: number;
+  confirmedCount: number;
+  partialCount: number;
+  unknownCount: number;
+  knownBarrierCount: number;
+  results: DiscoveryPlaceResult[];
+  safetyDisclaimer: string;
+  retrievedAt: string;
+  assistanceRecommended: boolean;
+}
+
+export interface AssistanceRequestHistoryEntry {
+  status: AssistanceRequestStatus;
+  changedAt: string;
+  actorUid?: string;
+  actorName?: string;
+  note?: string;
+}
+
+export interface AssistanceRequest {
+  requestId: string;
+  placeId: string;
+  placeName: string;
+  placeAddress: string;
+  placeLocation: GeoPoint;
+  requesterUid?: string;
+  requesterName?: string;
+  profilePreset: ProfilePresetId;
+  category?: DiscoveryCategory;
+  missingAttributes: AccessibilityAttributeKey[];
+  customNote?: string;
+  facilityEnquiryDraft: string;
+  shareWithCommunity: boolean;
+  consentGiven: boolean;
+  consentTimestamp: string;
+  status: AssistanceRequestStatus;
+  assignedToUid?: string;
+  assignedToName?: string;
+  linkedAuditId?: string;
+  createdAt: string;
+  updatedAt: string;
+  expiresAt: string;
+  history: AssistanceRequestHistoryEntry[];
+}

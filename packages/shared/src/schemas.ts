@@ -12,6 +12,14 @@ import {
   REMEDIATION_STATUSES,
   TEXT_SCALE_LEVELS,
   VERIFICATION_STATUSES,
+  VISUAL_DISCOVERY_STATUSES,
+  VISUAL_EVIDENCE_SOURCE_TYPES,
+  VISION_FEATURE_CATEGORIES,
+  DISCOVERY_CATEGORIES,
+  ACCESSIBILITY_ATTRIBUTE_KEYS,
+  ATTRIBUTE_MATCH_STATES,
+  DISCOVERY_RESULT_CLASSIFICATIONS,
+  ASSISTANCE_REQUEST_STATUSES,
 } from './types.js';
 
 export const MmSsSchema = z
@@ -240,4 +248,138 @@ export const CreatePlacePulseRequestSchema = z.object({
       googleAccessibilityOptions: GoogleAccessibilityOptionsSchema.optional(),
     })
     .optional(),
+});
+
+export const VisualEvidenceSourceTypeSchema = z.enum(VISUAL_EVIDENCE_SOURCE_TYPES);
+export const VisualDiscoveryStatusSchema = z.enum(VISUAL_DISCOVERY_STATUSES);
+export const VisionFeatureCategorySchema = z.enum(VISION_FEATURE_CATEGORIES);
+
+export const VisualEvidenceAttributionSchema = z.object({
+  displayName: z.string().min(1),
+  uri: z.string().optional(),
+  photoUri: z.string().optional(),
+});
+
+export const VisualEvidenceProvenanceSchema = z.object({
+  sourceType: VisualEvidenceSourceTypeSchema,
+  sourceName: z.string().min(1),
+  sourceUrl: z.string().optional(),
+  externalId: z.string().optional(),
+  capturedAt: z.string().optional(),
+  publishedAt: z.string().optional(),
+  retrievedAt: z.string().min(1),
+  attributions: z.array(VisualEvidenceAttributionSchema),
+  verificationStatus: VerificationStatusSchema,
+  limitations: z.array(z.string()),
+});
+
+export const StreetViewPointCheckSchema = z.object({
+  label: z.string().min(1),
+  requestedLocation: GeoPointSchema,
+  status: z.enum(['available', 'no_coverage', 'api_not_enabled', 'error']),
+  panoId: z.string().optional(),
+  location: GeoPointSchema.optional(),
+  imageryDate: z.string().optional(),
+  isOutdated: z.boolean().optional(),
+  monthsOld: z.number().nullable().optional(),
+  copyright: z.string().optional(),
+  provenance: VisualEvidenceProvenanceSchema,
+});
+
+export const PlacePhotoReferenceSchema = z.object({
+  photoId: z.string().min(1),
+  photoName: z.string().min(1),
+  proxyUrl: z.string().min(1),
+  widthPx: z.number().optional(),
+  heightPx: z.number().optional(),
+  googleMapsUri: z.string().optional(),
+  flagContentUri: z.string().optional(),
+  provenance: VisualEvidenceProvenanceSchema,
+});
+
+export const PublicVideoReferenceSchema = z.object({
+  videoId: z.string().min(1),
+  title: z.string().min(1),
+  channelTitle: z.string().min(1),
+  channelId: z.string().optional(),
+  embedUrl: z.string().min(1),
+  watchUrl: z.string().min(1),
+  thumbnailUrl: z.string().optional(),
+  publishedAt: z.string().optional(),
+  provenance: VisualEvidenceProvenanceSchema,
+});
+
+export const VisualAccessDiscoveryResponseSchema = z.object({
+  placeId: z.string().min(1),
+  placeName: z.string().min(1),
+  hasVerifiedAudit: z.boolean(),
+  retrievedAt: z.string().min(1),
+  safetyDisclaimer: z.string().min(1),
+  streetView: z.object({
+    status: VisualDiscoveryStatusSchema,
+    note: z.string(),
+    allowClientMapsFallback: z.boolean(),
+    points: z.array(StreetViewPointCheckSchema),
+  }),
+  photos: z.object({
+    status: VisualDiscoveryStatusSchema,
+    note: z.string(),
+    items: z.array(PlacePhotoReferenceSchema),
+  }),
+  publicVideos: z.object({
+    status: VisualDiscoveryStatusSchema,
+    note: z.string(),
+    items: z.array(PublicVideoReferenceSchema),
+  }),
+  cameraAssist: z.object({
+    available: z.boolean(),
+    recommended: z.boolean(),
+    note: z.string(),
+    limitations: z.array(z.string()),
+  }),
+});
+
+export const VisionAssistVisibleFeatureSchema = z.object({
+  category: VisionFeatureCategorySchema,
+  observation: z.string().min(1),
+  isMeasurement: z.literal(false),
+});
+
+export const DiscoveryCategorySchema = z.enum(DISCOVERY_CATEGORIES);
+export const AccessibilityAttributeKeySchema = z.enum(ACCESSIBILITY_ATTRIBUTE_KEYS);
+export const AttributeMatchStateSchema = z.enum(ATTRIBUTE_MATCH_STATES);
+export const DiscoveryResultClassificationSchema = z.enum(DISCOVERY_RESULT_CLASSIFICATIONS);
+export const AssistanceRequestStatusSchema = z.enum(ASSISTANCE_REQUEST_STATUSES);
+
+export const DiscoveryRequestSchema = z.object({
+  query: z.string().trim().min(1).max(400),
+  location: GeoPointSchema.optional(),
+  locationLabel: z.string().trim().max(120).optional(),
+  radiusMeters: z.number().int().min(500).max(25000).optional(),
+  categoryOverride: DiscoveryCategorySchema.optional(),
+  requiredAttributesOverride: z.array(AccessibilityAttributeKeySchema).max(10).optional(),
+  openNowOnly: z.boolean().optional(),
+  profile: MobilityProfileSchema.optional(),
+  language: z.enum(['en', 'hi', 'mr']).optional(),
+});
+
+export const CreateAssistanceRequestSchema = z.object({
+  placeId: z.string().trim().min(1).max(200),
+  placeName: z.string().trim().min(1).max(200),
+  placeAddress: z.string().trim().max(400).default(''),
+  placeLocation: GeoPointSchema,
+  profilePreset: z.enum(PROFILE_PRESET_IDS),
+  category: DiscoveryCategorySchema.optional(),
+  missingAttributes: z.array(AccessibilityAttributeKeySchema).min(1).max(10),
+  customNote: z.string().trim().max(500).optional(),
+  shareWithCommunity: z.boolean().default(true),
+  consentGiven: z.literal(true),
+  language: z.enum(['en', 'hi', 'mr']).optional(),
+});
+
+export const UpdateAssistanceRequestSchema = z.object({
+  status: AssistanceRequestStatusSchema,
+  note: z.string().trim().max(400).optional(),
+  linkedAuditId: z.string().trim().max(120).optional(),
+  assignToSelf: z.boolean().optional(),
 });

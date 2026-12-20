@@ -244,6 +244,10 @@ export const voiceRoutes =
           answerText: result.answerText,
           detectedHazards: result.detectedHazards,
           modelId: result.modelId,
+          visibleFeatures: result.visibleFeatures,
+          observations: result.observations,
+          limitations: result.limitations,
+          provenance: result.provenance,
         };
       } catch (err) {
         if (err instanceof ServiceError) {

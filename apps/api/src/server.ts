@@ -16,6 +16,8 @@ import { remediationsRoutes } from './routes/remediations.js';
 import { auditsRoutes } from './routes/audits.js';
 import { voiceRoutes } from './routes/voice.js';
 import { profilesRoutes } from './routes/profiles.js';
+import { discoveryRoutes } from './routes/discovery.js';
+import { assistanceRoutes } from './routes/assistance.js';
 
 export interface BuildServerOptions {
   dataDir?: string;
@@ -124,6 +126,74 @@ export async function buildServer(options: BuildServerOptions = {}): Promise<Fas
 
   const storage = createStorageBundle({ dataDir: options.dataDir });
 
+  // Authenticated proxy for private GCS objects (uploaded evidence frames, videos, remediations, TTS cache)
+  const ALLOWED_GCS_PREFIXES = ['frames/', 'videos/', 'remediations/', 'tts-cache/'];
+  const GCS_CONTENT_TYPES: Record<string, string> = {
+    '.jpg': 'image/jpeg',
+    '.jpeg': 'image/jpeg',
+    '.png': 'image/png',
+    '.webp': 'image/webp',
+    '.svg': 'image/svg+xml',
+    '.mp4': 'video/mp4',
+    '.webm': 'video/webm',
+    '.mov': 'video/quicktime',
+    '.mkv': 'video/x-matroska',
+    '.wav': 'audio/wav',
+  };
+
+  app.get<{ Params: { '*': string } }>('/media/gcs/*', async (req, reply) => {
+    const raw = (req.params['*'] ?? '').replace(/\\/g, '/').replace(/^\/+/, '');
+    if (
+      !raw ||
+      raw.includes('..') ||
+      raw.includes('\0') ||
+      !ALLOWED_GCS_PREFIXES.some((prefix) => raw.startsWith(prefix))
+    ) {
+      return reply.code(400).send({ error: 'Invalid media path', code: 'INVALID_MEDIA_PATH' });
+    }
+    const ext = path.extname(raw).toLowerCase();
+    const contentType = GCS_CONTENT_TYPES[ext];
+    if (!contentType) {
+      return reply.code(400).send({ error: 'Unsupported media type', code: 'UNSUPPORTED_MEDIA_TYPE' });
+    }
+
+    if (!storage.media.readBuffer) {
+      return reply.code(404).send({ error: 'Media proxy not supported', code: 'MEDIA_UNAVAILABLE' });
+    }
+    const buffer = await storage.media.readBuffer(raw);
+    if (!buffer) {
+      return reply.code(404).send({ error: 'Media object not found', code: 'MEDIA_NOT_FOUND' });
+    }
+
+    const total = buffer.length;
+    reply.header('Content-Type', contentType);
+    reply.header('Cache-Control', 'public, max-age=86400');
+    reply.header('Accept-Ranges', 'bytes');
+
+    const rangeHeader = req.headers.range;
+    if (typeof rangeHeader === 'string' && rangeHeader.startsWith('bytes=')) {
+      const match = /^bytes=(\d*)-(\d*)$/.exec(rangeHeader.trim());
+      if (match) {
+        const start = match[1] ? Number(match[1]) : 0;
+        const end = match[2] ? Math.min(total - 1, Number(match[2])) : total - 1;
+        if (Number.isFinite(start) && Number.isFinite(end) && start >= 0 && start <= end && start < total) {
+          const chunk = buffer.subarray(start, end + 1);
+          return reply
+            .code(206)
+            .header('Content-Range', `bytes ${start}-${end}/${total}`)
+            .header('Content-Length', chunk.length)
+            .send(chunk);
+        }
+        return reply
+          .code(416)
+          .header('Content-Range', `bytes */${total}`)
+          .send();
+      }
+    }
+
+    return reply.header('Content-Length', total).send(buffer);
+  });
+
   // Sweep any audits interrupted mid-analysis by a previous process shutdown/restart
   // Run non-blocking so Cloud Run binds port 8080 immediately on cold starts.
   if (storage.repo.failStaleAnalyzingAudits) {
@@ -145,6 +215,8 @@ export async function buildServer(options: BuildServerOptions = {}): Promise<Fas
   await app.register(auditsRoutes(storage, routeOpts));
   await app.register(voiceRoutes(storage));
   await app.register(profilesRoutes(storage, routeOpts));
+  await app.register(discoveryRoutes(storage));
+  await app.register(assistanceRoutes(storage, routeOpts));
 
   // In production single-container Cloud Run build, serve compiled PWA from apps/web/dist
   if (fs.existsSync(env.WEB_DIST_DIR)) {

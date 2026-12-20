@@ -186,7 +186,7 @@ const UI_LABELS: Record<
     next: 'Next',
     finish: 'Finish',
     listen: 'Listen',
-    stop: 'Stop',
+    stop: 'Pause',
     stepOf: (cur, total) => `Tour step ${cur} of ${total}`,
   },
   hi: {
@@ -238,44 +238,29 @@ interface SpotlightRect {
 export function InteractiveProductTour({
   open,
   onClose,
-  mode = 'modal',
 }: InteractiveProductTourProps) {
   const { language } = useI18n();
   const { speechRate, effectiveReducedMotion } = useAccessibility();
   const { announce } = useAnnouncer();
-  const isAuto = mode === 'auto';
 
   const titleId = useId();
   const descId = useId();
   const closeBtnRef = useRef<HTMLButtonElement>(null);
   const previousFocusRef = useRef<HTMLElement | null>(null);
+  const audioRunIdRef = useRef(0);
+  const languageRef = useRef(language);
+  languageRef.current = language;
 
   const [activeSteps, setActiveSteps] = useState<TourStepDef[]>(TOUR_STEPS);
   const [stepIndex, setStepIndex] = useState(0);
   const [rect, setRect] = useState<SpotlightRect | null>(null);
   const [isSpeaking, setIsSpeaking] = useState(false);
-  const [autoSlot, setAutoSlot] = useState<HTMLElement | null>(null);
 
   const ui = UI_LABELS[language];
 
   const currentStep = activeSteps[stepIndex] ?? activeSteps[0];
   const isCircle = currentStep?.shape === 'circle';
   const stepCopy = useMemo(() => currentStep?.copy[language], [currentStep, language]);
-
-  // Resolve inline zero-overlap portal slot on all breakpoints
-  useEffect(() => {
-    if (typeof document === 'undefined') return;
-    const syncSlot = () => {
-      setAutoSlot(document.getElementById('ap-auto-tour-slot'));
-    };
-    syncSlot();
-    const retryTimer = window.setTimeout(syncSlot, 180);
-    const retryTimer2 = window.setTimeout(syncSlot, 450);
-    return () => {
-      window.clearTimeout(retryTimer);
-      window.clearTimeout(retryTimer2);
-    };
-  }, [open, mode]);
 
   const measureTarget = useCallback(() => {
     if (!open || !currentStep) {
@@ -288,11 +273,6 @@ export function InteractiveProductTour({
       return;
     }
     const r = el.getBoundingClientRect();
-    // In non-blocking auto mode, only show spotlight ring when target is cleanly inside the viewport below the header
-    if (isAuto && (r.top < 68 || r.bottom > window.innerHeight - 16)) {
-      setRect(null);
-      return;
-    }
     const pad = currentStep.shape === 'circle' ? 5 : 6;
     setRect({
       top: Math.max(4, r.top - pad),
@@ -300,58 +280,32 @@ export function InteractiveProductTour({
       width: Math.min(window.innerWidth - 8, r.width + pad * 2),
       height: Math.min(window.innerHeight - 8, r.height + pad * 2),
     });
-  }, [currentStep, isAuto, open]);
+  }, [currentStep, open]);
 
-  // Capture visible steps (and focus only in explicit modal mode)
+  // Capture visible steps and focus capture/restore (audio lifecycle is owned by the dedicated effect below)
   useEffect(() => {
     if (!open) return;
     const available = TOUR_STEPS.filter((s) => findVisibleTarget(s.selectors) !== null);
     setActiveSteps(available.length > 0 ? available : TOUR_STEPS);
     setStepIndex(0);
-    setIsSpeaking(false);
-
-    if (isAuto) {
-      return () => {
-        stopSpeaking();
-      };
-    }
 
     previousFocusRef.current =
       document.activeElement instanceof HTMLElement ? document.activeElement : null;
     const t = window.setTimeout(() => closeBtnRef.current?.focus(), 0);
     return () => {
       window.clearTimeout(t);
-      stopSpeaking();
       previousFocusRef.current?.focus();
     };
-  }, [isAuto, open]);
+  }, [open]);
 
-  // Scroll target into view (skip step 0 scroll in auto mode to avoid layout jump on arrival)
-  // Attach CSS highlight directly to target in auto mode so it never drifts during resize/scroll
+  // Scroll target into view and track spotlight ring on resize/scroll
   useLayoutEffect(() => {
     if (!open || !currentStep) return;
-    const shouldScroll = !isAuto || stepIndex > 0;
     const el = findVisibleTarget(currentStep.selectors);
-
-    if (isAuto) {
-      if (el) {
-        el.setAttribute('data-ap-tour-highlight', 'true');
-        if (shouldScroll) {
-          el.scrollIntoView({
-            behavior: effectiveReducedMotion ? 'auto' : 'smooth',
-            block: 'center',
-          });
-        }
-      }
-      setRect(null);
-      return () => {
-        el?.removeAttribute('data-ap-tour-highlight');
-      };
-    }
 
     if (stepIndex === 0) {
       window.scrollTo({ top: 0, behavior: 'auto' });
-    } else if (el && shouldScroll) {
+    } else if (el) {
       el.scrollIntoView({
         behavior: effectiveReducedMotion ? 'auto' : 'smooth',
         block: 'center',
@@ -375,47 +329,85 @@ export function InteractiveProductTour({
       window.removeEventListener('resize', measureTarget);
       window.removeEventListener('scroll', measureTarget, true);
     };
-  }, [currentStep, effectiveReducedMotion, isAuto, measureTarget, open, stepIndex]);
+  }, [currentStep, effectiveReducedMotion, measureTarget, open, stepIndex]);
 
-  const handleClose = useCallback(() => {
+  const stopTourAudio = useCallback(() => {
+    audioRunIdRef.current += 1;
     stopSpeaking();
     setIsSpeaking(false);
+  }, []);
+
+  const startStepAudio = useCallback(
+    (text: string, lang: LanguageCode) => {
+      const runId = ++audioRunIdRef.current;
+      stopSpeaking();
+      setIsSpeaking(true);
+      void speakWithFallback({
+        text,
+        language: lang,
+        speechRate,
+        onStateChange: (s) => {
+          if (audioRunIdRef.current !== runId) return;
+          setIsSpeaking(s === 'speaking');
+        },
+      })
+        .then((res) => {
+          if (audioRunIdRef.current !== runId) return;
+          if (res.source === 'cancelled' || res.source === 'caption-only') {
+            setIsSpeaking(false);
+          }
+        })
+        .finally(() => {
+          if (audioRunIdRef.current === runId) {
+            setIsSpeaking(false);
+          }
+        });
+    },
+    [speechRate],
+  );
+
+  // Immediately enable audio as soon as the interactive tour opens;
+  // it pauses only when the user clicks Pause, moves to Next/Back (which immediately starts the next step), or closes.
+  useEffect(() => {
+    if (!open) return;
+    const available = TOUR_STEPS.filter((s) => findVisibleTarget(s.selectors) !== null);
+    const firstStep = (available.length > 0 ? available : TOUR_STEPS)[0];
+    const lang = languageRef.current;
+    if (firstStep) {
+      startStepAudio(firstStep.copy[lang].spoken, lang);
+    }
+    return () => {
+      stopTourAudio();
+    };
+  }, [open, startStepAudio, stopTourAudio]);
+
+  const handleClose = useCallback(() => {
+    stopTourAudio();
     onClose();
-  }, [onClose]);
+  }, [onClose, stopTourAudio]);
 
   const handleGo = useCallback(
     (nextIdx: number) => {
-      stopSpeaking();
-      setIsSpeaking(false);
+      stopTourAudio();
       const clamped = Math.max(0, Math.min(activeSteps.length - 1, nextIdx));
       setStepIndex(clamped);
       const nextStep = activeSteps[clamped];
       if (nextStep) {
         announce(`${ui.stepOf(clamped + 1, activeSteps.length)}: ${nextStep.copy[language].title}`);
+        startStepAudio(nextStep.copy[language].spoken, language);
       }
     },
-    [activeSteps, announce, language, ui],
+    [activeSteps, announce, language, startStepAudio, stopTourAudio, ui],
   );
 
   const handleListen = useCallback(() => {
     if (!stepCopy) return;
     if (isSpeaking) {
-      stopSpeaking();
-      setIsSpeaking(false);
+      stopTourAudio();
       return;
     }
-    setIsSpeaking(true);
-    void speakWithFallback({
-      text: stepCopy.spoken,
-      language,
-      speechRate,
-      onStateChange: (s) => {
-        setIsSpeaking(s === 'speaking');
-      },
-    }).finally(() => {
-      setIsSpeaking(false);
-    });
-  }, [isSpeaking, language, speechRate, stepCopy]);
+    startStepAudio(stepCopy.spoken, language);
+  }, [isSpeaking, language, startStepAudio, stepCopy, stopTourAudio]);
 
   const handleKeyDown = useCallback(
     (e: React.KeyboardEvent<HTMLDivElement>) => {
@@ -526,114 +518,7 @@ export function InteractiveProductTour({
     </>
   );
 
-  // Non-blocking first-visit mode: sleek inline horizontal dock on all viewports (zero overlap)
-  // The highlight ring is locked directly to the target element via [data-ap-tour-highlight="true"].
-  if (isAuto) {
-    // Wait for the inline Ask slot to mount rather than flashing a floating overlay over controls
-    if (!autoSlot) return null;
-
-    const autoCard = (
-      <aside
-        role="region"
-        aria-labelledby={titleId}
-        aria-describedby={descId}
-        data-testid="interactive-tour-auto-card"
-        onKeyDown={handleKeyDown}
-        className="ap-glass ap-animate-fade-up relative mx-auto flex w-full flex-col gap-3 rounded-[var(--ap-radius)] border-2 border-[var(--ap-primary)]/80 px-4 py-3.5 pr-16 text-left text-[var(--ap-text)] shadow-[var(--ap-shadow-md)] sm:flex-row sm:items-center sm:justify-between sm:gap-4 sm:px-5 sm:pr-5"
-      >
-        <div className="min-w-0 flex-1 space-y-0.5">
-          <p
-            data-testid="tour-step-counter"
-            className="inline-flex items-center gap-1.5 text-[11px] font-extrabold uppercase tracking-wider text-[var(--ap-primary)]"
-          >
-            <Compass className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-            <span>{ui.stepOf(stepIndex + 1, activeSteps.length)}</span>
-          </p>
-          <h2 id={titleId} className="text-base font-extrabold leading-snug text-[var(--ap-text)]">
-            {stepCopy.title}
-          </h2>
-          <p id={descId} className="text-xs leading-relaxed text-[var(--ap-text-muted)] sm:text-sm">
-            {stepCopy.body}
-          </p>
-        </div>
-
-        <div className="flex shrink-0 flex-wrap items-center gap-2 sm:flex-nowrap">
-          <button
-            type="button"
-            data-testid="tour-listen-btn"
-            onClick={handleListen}
-            aria-pressed={isSpeaking}
-            className="inline-flex min-h-[48px] min-w-[48px] items-center justify-center gap-1.5 rounded-full border border-[var(--ap-primary-border)] bg-[var(--ap-primary-soft)] px-3.5 text-sm font-bold text-[var(--ap-primary)] hover:bg-[var(--ap-primary)] hover:text-[var(--ap-primary-fg)]"
-          >
-            {isSpeaking ? (
-              <>
-                <Square className="h-3.5 w-3.5 fill-current" aria-hidden="true" />
-                <span>{ui.stop}</span>
-              </>
-            ) : (
-              <>
-                <Volume2 className="h-4 w-4" aria-hidden="true" />
-                <span>{ui.listen}</span>
-              </>
-            )}
-          </button>
-
-          <button
-            type="button"
-            data-testid="tour-prev-btn"
-            onClick={() => handleGo(stepIndex - 1)}
-            disabled={stepIndex === 0}
-            aria-label={ui.back}
-            className="inline-flex min-h-[48px] min-w-[48px] items-center justify-center gap-1 rounded-full border border-[var(--ap-border-strong)] bg-[var(--ap-surface)] px-3 text-sm font-bold text-[var(--ap-text)] disabled:opacity-40"
-          >
-            <ArrowLeft className="h-4 w-4" aria-hidden="true" />
-            <span className="sm:sr-only">{ui.back}</span>
-          </button>
-
-          {stepIndex < activeSteps.length - 1 ? (
-            <button
-              type="button"
-              data-testid="tour-next-btn"
-              onClick={() => handleGo(stepIndex + 1)}
-              className="inline-flex min-h-[48px] min-w-[48px] items-center justify-center gap-1 rounded-full bg-[var(--ap-primary)] px-4 text-sm font-bold text-[var(--ap-primary-fg)] hover:bg-[var(--ap-primary-hover)]"
-            >
-              <span>{ui.next}</span>
-              <ArrowRight className="h-4 w-4" aria-hidden="true" />
-            </button>
-          ) : (
-            <button
-              type="button"
-              data-testid="tour-finish-btn"
-              onClick={handleClose}
-              className="inline-flex min-h-[48px] min-w-[48px] items-center justify-center gap-1 rounded-full bg-[var(--ap-primary)] px-4 text-sm font-bold text-[var(--ap-primary-fg)] hover:bg-[var(--ap-primary-hover)]"
-            >
-              <CheckCircle2 className="h-4 w-4" aria-hidden="true" />
-              <span>{ui.finish}</span>
-            </button>
-          )}
-
-          <button
-            ref={closeBtnRef}
-            type="button"
-            onClick={handleClose}
-            aria-label={ui.skip}
-            data-testid="tour-close-btn"
-            className={
-              autoSlot
-                ? 'absolute right-3 top-3 inline-flex h-12 w-12 shrink-0 items-center justify-center rounded-full border border-[var(--ap-border-strong)] bg-[var(--ap-surface)] text-[var(--ap-text)] hover:border-[var(--ap-primary)] sm:static'
-                : 'absolute right-3 top-3 inline-flex h-12 w-12 shrink-0 items-center justify-center rounded-full border border-[var(--ap-border-strong)] bg-[var(--ap-surface)] text-[var(--ap-text)] hover:border-[var(--ap-primary)]'
-            }
-          >
-            <X className="h-5 w-5" aria-hidden="true" />
-          </button>
-        </div>
-      </aside>
-    );
-
-    return createPortal(autoCard, autoSlot);
-  }
-
-  // Explicit modal tour mode: dimmed spotlight backdrop + focus capture/restore
+  // Always render the interactive spotlight walkthrough dialog (inline dock card removed).
   const viewportH = window.innerHeight;
   const placeAtBottom = rect ? rect.top + rect.height / 2 < viewportH / 2 : true;
 

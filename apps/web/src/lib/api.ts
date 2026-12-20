@@ -17,6 +17,15 @@ import {
   type PulseStatus,
   type RemediationCase,
   type RemediationStatus,
+  type VisionAssistResponse,
+  type VisualAccessDiscoveryResponse,
+  type AccessibilityAttributeKey,
+  type AssistanceRequest,
+  type AssistanceRequestStatus,
+  type DiscoveryCategory,
+  type GeoPoint,
+  type ProfilePresetId,
+  type ScenarioDiscoveryResponse,
 } from '@accesspulse/shared';
 
 const BASE = (import.meta.env.VITE_API_BASE_URL as string | undefined) ?? '';
@@ -425,14 +434,94 @@ export function uploadRemediationAfterFrame(
   );
 }
 
+export function getPlaceVisualDiscovery(placeId: string): Promise<VisualAccessDiscoveryResponse> {
+  return fetchJson<VisualAccessDiscoveryResponse>(
+    `/api/places/${encodeURIComponent(placeId)}/visual-discovery`,
+  );
+}
+
+export function discoverAccessiblePlaces(payload: {
+  query: string;
+  location?: GeoPoint;
+  locationLabel?: string;
+  radiusMeters?: number;
+  categoryOverride?: DiscoveryCategory;
+  requiredAttributesOverride?: AccessibilityAttributeKey[];
+  openNowOnly?: boolean;
+  profile?: MobilityProfile;
+  language?: LanguageCode;
+}): Promise<ScenarioDiscoveryResponse> {
+  return fetchJson<ScenarioDiscoveryResponse>('/api/discover', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(payload),
+  });
+}
+
+export function createAssistanceRequest(payload: {
+  placeId: string;
+  placeName: string;
+  placeAddress: string;
+  placeLocation: GeoPoint;
+  profilePreset: ProfilePresetId;
+  category?: DiscoveryCategory;
+  missingAttributes: AccessibilityAttributeKey[];
+  customNote?: string;
+  shareWithCommunity: boolean;
+  consentGiven: true;
+  language?: LanguageCode;
+}): Promise<{ request: AssistanceRequest }> {
+  return fetchJson<{ request: AssistanceRequest }>('/api/assistance-requests', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(payload),
+  });
+}
+
+export function listAssistanceRequests(filter?: {
+  placeId?: string;
+  status?: AssistanceRequestStatus;
+  community?: boolean;
+  mine?: boolean;
+}): Promise<{ requests: AssistanceRequest[] }> {
+  const params = new URLSearchParams();
+  if (filter?.placeId) params.set('placeId', filter.placeId);
+  if (filter?.status) params.set('status', filter.status);
+  if (filter?.community) params.set('community', 'true');
+  if (filter?.mine) params.set('mine', 'true');
+  const qs = params.toString();
+  return fetchJson<{ requests: AssistanceRequest[] }>(
+    `/api/assistance-requests${qs ? `?${qs}` : ''}`,
+  );
+}
+
+export function updateAssistanceRequest(
+  requestId: string,
+  payload: {
+    status: AssistanceRequestStatus;
+    note?: string;
+    linkedAuditId?: string;
+    assignToSelf?: boolean;
+  },
+): Promise<{ request: AssistanceRequest }> {
+  return fetchJson<{ request: AssistanceRequest }>(
+    `/api/assistance-requests/${encodeURIComponent(requestId)}`,
+    {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload),
+    },
+  );
+}
+
 export function analyzeVisionSnapshot(payload: {
   imageBase64: string;
   mimeType: 'image/jpeg' | 'image/png' | 'image/webp';
   language: LanguageCode;
   profile: MobilityProfile;
   question?: string;
-}): Promise<{ answerText: string; detectedHazards: string[]; modelId: string }> {
-  return fetchJson<{ answerText: string; detectedHazards: string[]; modelId: string }>(
+}): Promise<VisionAssistResponse> {
+  return fetchJson<VisionAssistResponse>(
     '/api/vision-assist',
     {
       method: 'POST',

@@ -123,6 +123,25 @@ export const LIVE_VOICE_TOOLS: FunctionDeclaration[] = [
       required: ['placeId'],
     },
   },
+  {
+    name: 'discover_accessible_places',
+    description:
+      'Discover nearby hospitals, banks, restaurants, food courts, malls, metro stations, railway stations, government offices, and other places matching the user mobility requirements. Never claim Google Places attributes prove a full step-free route.',
+    parameters: {
+      type: Type.OBJECT,
+      properties: {
+        query: {
+          type: Type.STRING,
+          description: 'Natural language discovery query, e.g. "Find hospitals suitable for a manual wheelchair".',
+        },
+        radiusMeters: {
+          type: Type.INTEGER,
+          description: 'Optional search radius in metres (500–25000).',
+        },
+      },
+      required: ['query'],
+    },
+  },
 ];
 
 export function buildLiveSystemInstruction(req: LiveTokenRequest): string {
@@ -146,6 +165,7 @@ export function buildLiveSystemInstruction(req: LiveTokenRequest): string {
     `- Mobility profile: ${preset.label} (${req.profile.preset})`,
     `- Thresholds: maxStepCount=${t.maxStepCount}, maxStepHeightCm=${t.maxStepHeightCm}, canUseSteepRampAlone=${t.canUseSteepRampAlone}, needsHandrails=${t.needsHandrails}, needsTactilePaving=${t.needsTactilePaving}, needsGoodLighting=${t.needsGoodLighting}, minWidthCm=${t.minWidthCm}, maxWalkMeters=${t.maxWalkMeters}`,
     `- Speech rate preference: ${req.profile.speechRate}`,
+    `- When the user asks to discover nearby places by category (e.g., hospitals, banks, food courts, malls, stations, government offices), call discover_accessible_places and report exact classifications (Confirmed Match, Partial Match, Unknown, Known Barrier).`,
     ...(req.placeId ? [`- Focused placeId: ${req.placeId}`] : []),
   ];
 

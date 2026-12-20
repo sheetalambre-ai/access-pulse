@@ -1,5 +1,6 @@
 import type {
   AccessPulseCheckIn,
+  AssistanceRequest,
   Audit,
   Entrance,
   Finding,
@@ -9,7 +10,7 @@ import type {
 } from '@accesspulse/shared';
 import type { Firestore } from '@google-cloud/firestore';
 import { env } from '../config/env.js';
-import type { DataRepository, StoredUserAccount } from './types.js';
+import type { AssistanceRequestFilter, DataRepository, StoredUserAccount } from './types.js';
 
 /**
  * Lazy-loaded GCP Firestore repository matching the frozen schema in docs/api.md:
@@ -307,5 +308,43 @@ export class FirestoreRepository implements DataRepository {
     return snap.docs
       .map((d) => d.data() as RemediationCase)
       .sort((a, b) => a.createdAt.localeCompare(b.createdAt));
+  }
+
+  // Accessibility Assistance Requests (filtered/sorted in memory to avoid composite index requirements)
+  async createAssistanceRequest(req: AssistanceRequest): Promise<AssistanceRequest> {
+    const db = await this.getDb();
+    await db.collection('assistance_requests').doc(req.requestId).set(req, { merge: true });
+    return req;
+  }
+
+  async getAssistanceRequest(requestId: string): Promise<AssistanceRequest | null> {
+    const db = await this.getDb();
+    const doc = await db.collection('assistance_requests').doc(requestId).get();
+    return doc.exists ? (doc.data() as AssistanceRequest) : null;
+  }
+
+  async upsertAssistanceRequest(req: AssistanceRequest): Promise<AssistanceRequest> {
+    const db = await this.getDb();
+    await db.collection('assistance_requests').doc(req.requestId).set(req, { merge: true });
+    return req;
+  }
+
+  async listAssistanceRequests(filter?: AssistanceRequestFilter): Promise<AssistanceRequest[]> {
+    const db = await this.getDb();
+    const col = db.collection('assistance_requests');
+    const snap = filter?.placeId
+      ? await col.where('placeId', '==', filter.placeId).get()
+      : filter?.requesterUid
+        ? await col.where('requesterUid', '==', filter.requesterUid).get()
+        : await col.get();
+
+    let items = snap.docs.map((d) => d.data() as AssistanceRequest);
+    if (filter?.placeId) items = items.filter((r) => r.placeId === filter.placeId);
+    if (filter?.requesterUid) items = items.filter((r) => r.requesterUid === filter.requesterUid);
+    if (filter?.shareWithCommunity !== undefined) {
+      items = items.filter((r) => r.shareWithCommunity === filter.shareWithCommunity);
+    }
+    if (filter?.status) items = items.filter((r) => r.status === filter.status);
+    return items.sort((a, b) => b.updatedAt.localeCompare(a.updatedAt));
   }
 }

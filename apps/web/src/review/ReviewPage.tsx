@@ -24,6 +24,7 @@ import { useAnnouncer } from '../lib/live-region';
 import { BigButton } from '../components/BigButton';
 import { StatusCard } from '../components/StatusCard';
 import { LoadingSkeleton } from '../components/LoadingSkeleton';
+import { VideoProcessingProgress } from '../components/VideoProcessingProgress';
 import {
   BARRIER_TYPE_LABELS,
   ESTIMATE_META,
@@ -70,6 +71,7 @@ export function ReviewPage() {
   const [actionError, setActionError] = useState<string | null>(null);
   const [savingFindingId, setSavingFindingId] = useState<string | null>(null);
   const [publishing, setPublishing] = useState(false);
+  const [frameLoadFailed, setFrameLoadFailed] = useState(false);
 
   const pollTimerRef = useRef<number | null>(null);
   const mountedRef = useRef(true);
@@ -125,6 +127,10 @@ export function ReviewPage() {
   }, [clearPoll, loadAudit]);
 
   const currentFinding = findings[activeIndex] ?? null;
+
+  useEffect(() => {
+    setFrameLoadFailed(false);
+  }, [currentFinding?.findingId, currentFinding?.frameUrl]);
 
   const reviewedCount = findings.filter((f) => f.contributorVerdict !== 'pending').length;
   const totalCount = findings.length;
@@ -355,23 +361,11 @@ export function ReviewPage() {
 
   if (audit.status === 'analyzing') {
     return (
-      <div className="mx-auto max-w-2xl space-y-5 py-6">
-        <h1 className="text-center text-2xl font-extrabold">Analyzing Route Video</h1>
-        <section
-          role="status"
-          aria-live="polite"
-          className="ap-card space-y-4 p-8 text-center shadow-[var(--ap-shadow-md)]"
-        >
-          <Loader2
-            className="mx-auto h-10 w-10 animate-spin text-[var(--ap-primary)]"
-            aria-hidden="true"
-          />
-          <h2 className="text-lg font-bold">{progressStage || 'Analyzing video…'}</h2>
-          <p className="text-sm text-[var(--ap-text-secondary)]">
-            Review cards will appear automatically as soon as detection finishes.
-          </p>
-        </section>
-      </div>
+      <VideoProcessingProgress
+        phase="analyzing"
+        stage={progressStage}
+        auditId={audit.auditId}
+      />
     );
   }
 
@@ -620,11 +614,12 @@ export function ReviewPage() {
             >
               {/* Left: Cinema Evidence Frame */}
               <div className="overflow-hidden rounded-3xl border border-[var(--ap-border-strong)] bg-[var(--ap-surface)] shadow-[var(--ap-shadow-md)] lg:col-span-7">
-                {currentFinding.frameUrl ? (
+                {currentFinding.frameUrl && !frameLoadFailed ? (
                   <img
                     src={currentFinding.frameUrl}
                     alt={`Evidence frame at ${currentFinding.start}: ${currentFinding.description}`}
                     className="aspect-video w-full bg-[var(--ap-surface-muted)] object-cover"
+                    onError={() => setFrameLoadFailed(true)}
                   />
                 ) : (
                   <div className="flex aspect-video w-full flex-col items-center justify-center gap-2 bg-[var(--ap-surface-muted)] text-[var(--ap-text-muted)]">

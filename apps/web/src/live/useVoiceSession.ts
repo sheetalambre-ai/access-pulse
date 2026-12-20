@@ -16,6 +16,7 @@ export interface UseVoiceSessionOptions {
 const INITIAL_STATUS: LiveSessionStatus = {
   state: 'idle',
   mode: 'live',
+  turnId: 0,
   transcript: '',
   caption: '',
   lastAnswer: '',

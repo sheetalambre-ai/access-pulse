@@ -134,15 +134,16 @@ describe('AccessPulse Agent B services & storage adapters', () => {
       );
 
       expect(result.token).toBe('auth_tokens/ephemeral_test_123');
-      expect(result.tools).toHaveLength(5);
+      expect(result.tools).toHaveLength(6);
       expect(result.tools.map((t) => t.name)).toEqual([
         'find_place',
         'get_place_summary',
         'get_entrance_details',
         'get_finding',
         'get_live_pulse',
+        'discover_accessible_places',
       ]);
-      expect(LIVE_VOICE_TOOLS).toHaveLength(5);
+      expect(LIVE_VOICE_TOOLS).toHaveLength(6);
       expect(result.systemInstruction).toContain('Marathi');
       expect(result.systemInstruction).toContain('place_ruby_hall_pune');
       expect(result.expiresAt).toBe('2026-12-19T08:30:00.000Z');
@@ -474,11 +475,10 @@ describe('AccessPulse Agent B services & storage adapters', () => {
         },
         storage,
       );
-      expect(res.answerText.toLowerCase()).toContain('no verified entrance audit is available yet');
       expect(res.answerText).toContain('Google Places');
-      expect(res.answerText).toContain('cannot confirm');
-      expect(res.answerText).toContain('available: wheelchair entrance');
+      expect(res.answerText).toContain('wheelchair-accessible entrance');
       expect(res.answerText).toContain('not listed: accessible parking');
+      expect(res.answerText).toContain('no latest entrance video yet');
       expect(res.answerText).not.toContain('restroom');
     });
 
@@ -726,7 +726,7 @@ describe('AccessPulse Agent B services & storage adapters', () => {
       expect(gcsMedia.getPublicUrl('videos/../secret.mp4')).toBeUndefined();
       expect(gcsMedia.getPublicUrl('frames/../secret.svg')).toBeUndefined();
       expect(gcsMedia.getPublicUrl('videos/not-a-fixture.mp4')).toBe(
-        'https://storage.googleapis.com/accesspulse-media-test/videos/not-a-fixture.mp4',
+        '/media/gcs/videos/not-a-fixture.mp4',
       );
     });
 
@@ -888,13 +888,66 @@ describe('AccessPulse Agent B services & storage adapters', () => {
 
       const savedPath = await media.saveBuffer('tts-cache/abc.wav', Buffer.from('RIFF'), 'audio/wav');
       expect(savedPath).toBe('tts-cache/abc.wav');
-      expect(media.getPublicUrl(savedPath)).toBe(
-        'https://storage.googleapis.com/accesspulse-media-test/tts-cache/abc.wav',
-      );
+      expect(media.getPublicUrl(savedPath)).toBe('/media/gcs/tts-cache/abc.wav');
       expect((await media.readBuffer(savedPath))?.toString()).toBe('RIFF');
       await media.deleteObject(savedPath);
       expect(await media.readBuffer(savedPath)).toBeNull();
     });
+
+    it('GET /media/gcs/* proxies allowed media with Content-Type and Range support and rejects invalid paths', async () => {
+      const { env } = await import('../src/config/env.js');
+      const gcsDir = fs.mkdtempSync(path.join(os.tmpdir(), 'accesspulse-gcs-proxy-'));
+      const frameDir = path.join(env.LOCAL_UPLOADS_DIR, 'frames', 'aud_px_test');
+      const videoDir = path.join(env.LOCAL_UPLOADS_DIR, 'videos', 'aud_px_test');
+      fs.mkdirSync(frameDir, { recursive: true });
+      fs.mkdirSync(videoDir, { recursive: true });
+      fs.writeFileSync(path.join(frameDir, 'f1.jpg'), Buffer.from('FAKEJPEG'));
+      fs.writeFileSync(path.join(videoDir, 'route.mp4'), Buffer.from('0123456789'));
+
+      const { buildServer } = await import('../src/server.js');
+      const app = await buildServer({ dataDir: gcsDir, logger: false });
+      try {
+        const frameRes = await app.inject({
+          method: 'GET',
+          url: '/media/gcs/frames/aud_px_test/f1.jpg',
+        });
+        expect(frameRes.statusCode).toBe(200);
+        expect(frameRes.headers['content-type']).toBe('image/jpeg');
+        expect(frameRes.body).toBe('FAKEJPEG');
+
+        const rangeRes = await app.inject({
+          method: 'GET',
+          url: '/media/gcs/videos/aud_px_test/route.mp4',
+          headers: { range: 'bytes=0-3' },
+        });
+        expect(rangeRes.statusCode).toBe(206);
+        expect(rangeRes.headers['content-range']).toBe('bytes 0-3/10');
+        expect(rangeRes.body).toBe('0123');
+
+        const badPrefix = await app.inject({
+          method: 'GET',
+          url: '/media/gcs/secrets/keys.json',
+        });
+        expect(badPrefix.statusCode).toBe(400);
+
+        const badExt = await app.inject({
+          method: 'GET',
+          url: '/media/gcs/frames/aud_px_test/evil.html',
+        });
+        expect(badExt.statusCode).toBe(400);
+
+        const traversal = await app.inject({
+          method: 'GET',
+          url: '/media/gcs/frames/../secret.jpg',
+        });
+        expect([400, 404]).toContain(traversal.statusCode);
+      } finally {
+        await app.close();
+        fs.rmSync(frameDir, { recursive: true, force: true });
+        fs.rmSync(videoDir, { recursive: true, force: true });
+        fs.rmSync(gcsDir, { recursive: true, force: true });
+      }
+    }, 15_000);
 
     it('ServiceError preserves statusCode and code', () => {
       const err = new ServiceError('Missing key', 503, 'GEMINI_KEY_MISSING');

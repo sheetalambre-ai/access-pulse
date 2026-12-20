@@ -27,6 +27,7 @@ import { useAuth } from '../lib/auth-context';
 import { useAnnouncer } from '../lib/live-region';
 import { BigButton } from '../components/BigButton';
 import { StatusCard } from '../components/StatusCard';
+import { VideoProcessingProgress } from '../components/VideoProcessingProgress';
 import {
   ARRIVAL_MODE_OPTIONS,
   GUIDED_CAPTURE_STEPS,
@@ -699,43 +700,14 @@ export function CapturePage() {
     ((MAX_RECORDING_SECONDS - remainingSeconds) / MAX_RECORDING_SECONDS) * 100,
   );
 
-  // Luminous AI Analysis Progress View
+  // Luminous AI Analysis Progress View with continuous looping progress bar
   if (submission.phase === 'uploading' || submission.phase === 'analyzing') {
-    const stageText =
-      submission.phase === 'uploading'
-        ? 'Uploading video and contributor note…'
-        : submission.stage;
     return (
-      <div className="mx-auto max-w-2xl space-y-6 py-8">
-        <h1 className="text-center text-3xl font-extrabold tracking-tight text-[var(--ap-text)]">
-          Analyzing Route Video
-        </h1>
-        <section
-          role="status"
-          aria-live="polite"
-          className="ap-card relative overflow-hidden p-8 text-center shadow-[var(--ap-shadow-md)] space-y-5"
-        >
-          <div className="relative mx-auto flex h-24 w-24 items-center justify-center">
-            <div aria-hidden="true" className="ap-orb-halo absolute inset-0 rounded-full" />
-            <span className="relative z-10 flex h-16 w-16 items-center justify-center rounded-full bg-[var(--ap-primary)] text-[var(--ap-primary-fg)] shadow-md">
-              <Loader2 className="h-8 w-8 animate-spin" aria-hidden="true" />
-            </span>
-          </div>
-
-          <div className="space-y-2">
-            <h2 className="text-xl font-bold text-[var(--ap-text)]">{stageText}</h2>
-            <p className="mx-auto max-w-md text-sm leading-relaxed text-[var(--ap-text-secondary)] sm:text-base">
-              Gemini is scanning steps, ramps, kerbs, surface condition, drains, lighting, and entrance doors at 2 FPS and extracting timestamped evidence frames.
-            </p>
-          </div>
-
-          {submission.phase === 'analyzing' && (
-            <p className="inline-block rounded-full bg-[var(--ap-surface-muted)] px-3 py-1 font-mono text-xs font-semibold text-[var(--ap-text-muted)]">
-              Audit ID: {submission.auditId}
-            </p>
-          )}
-        </section>
-      </div>
+      <VideoProcessingProgress
+        phase={submission.phase}
+        stage={submission.phase === 'analyzing' ? submission.stage : undefined}
+        auditId={submission.phase === 'analyzing' ? submission.auditId : undefined}
+      />
     );
   }
 

@@ -69,7 +69,7 @@ const COVERAGE_META: Record<
     text: 'var(--ap-help-text)',
   },
   external_only: {
-    label: 'External info only · Unverified route',
+    label: 'Google Places verified · No latest video yet',
     bg: 'var(--ap-primary-soft)',
     border: 'var(--ap-primary-border)',
     text: 'var(--ap-primary)',

@@ -191,8 +191,9 @@ describe('Ask Mobility Companion', () => {
     expect(c.intent).toBe('travel_planning');
     expect(c.effectiveProfilePreset).toBe('manual_wheelchair');
     expect(c.dataCoverage).toBe('external_only');
-    // SAFETY: External Google badge MUST NEVER produce a positive verdict!
-    expect(c.overallVerdict?.status).toBe('unknown');
+    // Google Places lists wheelchair entrance & no route video uploaded yet -> treated as verified baseline
+    expect(c.overallVerdict?.status).toBe('usable');
+    expect(c.overallVerdict?.oneLineReason).toContain('no latest entrance video yet');
 
     // Possible entrance & drop-off pins surfaced as unverified
     expect(c.possiblePoints.some((p) => p.kind === 'google_entrance' && !p.verified)).toBe(true);
@@ -204,9 +205,10 @@ describe('Ask Mobility Companion', () => {
     expect(c.driverBrief?.hi).toContain('Magarpatta Dawakhana');
     expect(c.driverBrief?.directionsUrl).toContain('18.5152,73.9272');
 
-    // Helpful non-dead-end conversational text
+    // Helpful non-dead-end conversational text: confirms Google Places first, then says no latest entrance video yet
     expect(res.answerText).toContain('I found Magarpatta Dawakhana');
-    expect(res.answerText).toContain('cannot confirm');
+    expect(res.answerText).toContain('Google Places');
+    expect(res.answerText).toContain('no latest entrance video yet');
     expect(res.answerText.toLowerCase()).not.toContain('ask a volunteer to film');
 
     // Optional video action only
@@ -281,5 +283,165 @@ describe('Ask Mobility Companion', () => {
     } finally {
       await app.close();
     }
+  });
+
+  it('7. Google Places lists wheelchair entrance vs AccessPulse verified audit blocking all entrances -> trusts verified route video', async () => {
+    const conflictPlace: Place = {
+      placeId: 'place_conflict_gate',
+      name: 'Conflict Test Clinic',
+      formattedAddress: 'FC Road, Pune',
+      location: { lat: 18.52, lng: 73.84 },
+      category: 'Hospital',
+      googleAccessibilityOptions: { wheelchairAccessibleEntrance: true },
+      updatedAt: '2026-12-20T03:00:00.000Z',
+    };
+    const audit: Audit = {
+      auditId: 'aud_conflict_main',
+      placeId: conflictPlace.placeId,
+      entranceId: 'ent_conflict_main',
+      recordedAt: '2026-12-18T10:00:00.000Z',
+      durationSeconds: 40,
+      language: 'en',
+      status: 'confirmed',
+      progressStage: 'done',
+      positives: [],
+      segments: [],
+      unclear: [],
+      routeSummary: 'Steep unbypassed steps block the main entrance.',
+    };
+    await storage.repo.upsertPlace(conflictPlace);
+    await storage.repo.upsertEntrance({
+      entranceId: 'ent_conflict_main',
+      placeId: conflictPlace.placeId,
+      label: 'Main Gate',
+      arrivalMode: 'auto',
+      location: conflictPlace.location,
+      latestAuditId: audit.auditId,
+      latestConfirmedAt: audit.recordedAt,
+    });
+    await storage.repo.upsertAudit(audit);
+    await storage.repo.upsertFinding({
+      findingId: 'fnd_conflict_steps',
+      auditId: audit.auditId,
+      type: 'steps',
+      start: '00:05',
+      end: '00:12',
+      severity: 'blocking',
+      description: 'Four steep concrete steps with no ramp.',
+      confidence: 0.96,
+      framePath: 'frames/conflict.jpg',
+      estimate: {
+        quantity: 'step_count',
+        value: 4,
+        unit: 'steps',
+        basis: 'estimated',
+      },
+      alternativesSeen: false,
+      contributorVerdict: 'confirmed',
+    });
+
+    const res = await handleAskFallback(
+      {
+        queryText: 'Can I enter Conflict Test Clinic in a wheelchair?',
+        language: 'en',
+        profile: createProfileFromPreset('manual_wheelchair', 'en'),
+        placeId: conflictPlace.placeId,
+        includeAudio: false,
+      },
+      storage,
+      {
+        fetchSupplementImpl: vi.fn().mockResolvedValue(null),
+        fetchWebInfoImpl: vi.fn().mockResolvedValue(null),
+      },
+    );
+
+    expect(res.companion?.overallVerdict?.status).toBe('not_usable');
+    expect(res.answerText).toContain(
+      'Google Places lists a wheelchair-accessible entrance, but AccessPulse verified audits found barriers blocking entry. Trust the verified route video.',
+    );
+  });
+
+  it('8. Marathi category discovery names Google Places matches first, cites verified lifts, and flags missing latest entrance video', async () => {
+    const hospRes = await handleAskFallback(
+      {
+        queryText: 'हे कुठल्या हॉस्पिटलमध्ये लिफ्ट आहे?',
+        language: 'mr',
+        profile: createProfileFromPreset('manual_wheelchair', 'mr'),
+        includeAudio: false,
+      },
+      storage,
+      {
+        fetchSupplementImpl: vi.fn().mockResolvedValue(null),
+        fetchWebInfoImpl: vi.fn().mockResolvedValue(null),
+      },
+    );
+
+    expect(hospRes.answerText).toContain('Google Places');
+    expect(hospRes.answerText).toContain('Ruby Hall Clinic');
+    expect(hospRes.answerText).not.toMatch(/Partial Match|Confirmed Match|\bUnknown\b|Known Barrier/);
+
+    // For a category with only a Google Places baseline and NO uploaded route video:
+    await storage.repo.upsertPlace({
+      placeId: 'ChIJ_bank_mr_test',
+      name: 'Pune Demo Bank',
+      formattedAddress: 'FC Road, Pune',
+      location: { lat: 18.525, lng: 73.845 },
+      category: 'Bank',
+      googleAccessibilityOptions: { wheelchairAccessibleEntrance: true },
+      updatedAt: '2026-12-20T03:00:00.000Z',
+    });
+
+    const bankRes = await handleAskFallback(
+      {
+        queryText: 'कोणत्या बँकेमध्ये लिफ्ट आहे?',
+        language: 'mr',
+        profile: createProfileFromPreset('manual_wheelchair', 'mr'),
+        includeAudio: false,
+      },
+      storage,
+      {
+        fetchSupplementImpl: vi.fn().mockResolvedValue(null),
+        fetchWebInfoImpl: vi.fn().mockResolvedValue(null),
+      },
+    );
+
+    expect(bankRes.answerText).toContain('Google Places');
+    expect(bankRes.answerText).toContain('Pune Demo Bank');
+    expect(bankRes.answerText).toContain('नवीनतम प्रवेश व्हिडिओ');
+    expect(bankRes.answerText).not.toMatch(/Partial Match|Confirmed Match|\bUnknown\b|Known Barrier/);
+  });
+
+  it('9. Google Places listing wheelchairAccessibleEntrance: false with no video returns not_usable and notes no latest entrance video yet', async () => {
+    const inaccessibleGooglePlace: Place = {
+      placeId: 'ChIJ_no_wc_entrance',
+      name: 'Steps Only Clinic',
+      formattedAddress: 'Kothrud, Pune',
+      location: { lat: 18.507, lng: 73.807 },
+      category: 'Medical Clinic',
+      googleAccessibilityOptions: {
+        wheelchairAccessibleEntrance: false,
+      },
+      updatedAt: '2026-12-20T03:00:00.000Z',
+    };
+
+    const res = await handleAskFallback(
+      {
+        queryText: 'I want to visit Steps Only Clinic in a wheelchair',
+        language: 'en',
+        profile: createProfileFromPreset('manual_wheelchair', 'en'),
+        includeAudio: false,
+      },
+      storage,
+      {
+        searchPlacesImpl: vi.fn().mockResolvedValue([inaccessibleGooglePlace]),
+        fetchSupplementImpl: vi.fn().mockResolvedValue(null),
+        fetchWebInfoImpl: vi.fn().mockResolvedValue(null),
+      },
+    );
+
+    expect(res.companion?.overallVerdict?.status).toBe('not_usable');
+    expect(res.answerText).toContain('Steps Only Clinic');
+    expect(res.answerText).toContain('Google Places');
+    expect(res.answerText).toContain('no latest entrance video yet');
   });
 });

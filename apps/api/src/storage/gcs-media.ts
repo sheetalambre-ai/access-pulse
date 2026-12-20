@@ -89,7 +89,9 @@ export class GcsMediaStorage implements MediaStorage {
       }
     }
     if (!this.bucketName) return undefined;
-    return `https://storage.googleapis.com/${this.bucketName}/${normalized}`;
+    // Proxy private GCS objects through the Cloud Run API route (/media/gcs/*) so
+    // browsers never receive raw HTTP 403 errors from non-public buckets.
+    return `/media/gcs/${normalized}`;
   }
 
   async deleteObject(objectPath: string): Promise<void> {

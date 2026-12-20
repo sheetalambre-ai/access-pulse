@@ -36,6 +36,183 @@ interface GooglePlaceItem {
     location?: { latitude?: number; longitude?: number };
     restrictedTravelModes?: string[];
   }>;
+  nationalPhoneNumber?: string;
+  websiteUri?: string;
+  photos?: RawGooglePlacePhoto[];
+}
+
+export interface NearbyGooglePlaceRecord {
+  place: Place;
+  businessStatus?: string;
+  openNow?: boolean;
+  weekdayDescriptions?: string[];
+  phoneNumber?: string;
+  websiteUri?: string;
+  googleMapsUri?: string;
+  firstPhoto?: RawGooglePlacePhoto;
+  retrievedAt: string;
+}
+
+const PLACES_NEARBY_URL = 'https://places.googleapis.com/v1/places:searchNearby';
+const PLACES_NEARBY_FIELD_MASK = [
+  'places.id',
+  'places.displayName',
+  'places.formattedAddress',
+  'places.location',
+  'places.primaryTypeDisplayName',
+  'places.accessibilityOptions',
+  'places.businessStatus',
+  'places.currentOpeningHours.openNow',
+  'places.regularOpeningHours.weekdayDescriptions',
+  'places.nationalPhoneNumber',
+  'places.websiteUri',
+  'places.googleMapsUri',
+  'places.photos',
+].join(',');
+
+const NEARBY_CACHE_TTL_MS = 3 * 60 * 1000;
+const nearbyCache = new Map<string, { value: NearbyGooglePlaceRecord[]; expiresAt: number }>();
+
+export function clearNearbyPlacesCache(): void {
+  nearbyCache.clear();
+}
+
+function mapNearbyRecord(item: GooglePlaceItem, retrievedAt: string): NearbyGooglePlaceRecord | null {
+  const place = mapGooglePlace(item);
+  if (!place) return null;
+  const firstPhoto = Array.isArray(item.photos)
+    ? item.photos.find((p) => typeof p.name === 'string' && GOOGLE_PLACE_PHOTO_NAME_REGEX.test(p.name))
+    : undefined;
+  return {
+    place,
+    ...(item.businessStatus ? { businessStatus: item.businessStatus } : {}),
+    ...(typeof item.currentOpeningHours?.openNow === 'boolean'
+      ? { openNow: item.currentOpeningHours.openNow }
+      : {}),
+    ...(item.regularOpeningHours?.weekdayDescriptions?.length
+      ? { weekdayDescriptions: item.regularOpeningHours.weekdayDescriptions.slice(0, 7) }
+      : {}),
+    ...(item.nationalPhoneNumber ? { phoneNumber: item.nationalPhoneNumber } : {}),
+    ...(item.websiteUri ? { websiteUri: item.websiteUri } : {}),
+    ...(item.googleMapsUri ? { googleMapsUri: item.googleMapsUri } : {}),
+    ...(firstPhoto ? { firstPhoto } : {}),
+    retrievedAt,
+  };
+}
+
+/**
+ * Discovers nearby destinations via Google Places API (New) Nearby Search + optional bounded Text Search fallback.
+ * Cached strictly in memory (3-min TTL) — never persisted to Firestore or local DB.
+ */
+export async function searchNearbyGooglePlaces(
+  input: {
+    includedTypes: string[];
+    textQueryFallback?: string;
+    location: { lat: number; lng: number };
+    radiusMeters: number;
+    maxResultCount?: number;
+  },
+  options?: { fetchImpl?: typeof fetch; logger?: { warn: (msg: string) => void }; now?: Date },
+): Promise<NearbyGooglePlaceRecord[]> {
+  if (!options?.fetchImpl && (!hasMapsApiKey() || process.env.DISABLE_LIVE_PLACES === 'true')) {
+    return [];
+  }
+
+  const radius = Math.max(500, Math.min(25000, Math.round(input.radiusMeters)));
+  const maxResultCount = Math.max(1, Math.min(20, input.maxResultCount ?? 12));
+  const cacheKey = `${input.includedTypes.join(',')}|${input.textQueryFallback ?? ''}|${input.location.lat.toFixed(3)},${input.location.lng.toFixed(3)}|${radius}|${maxResultCount}`;
+  const nowMs = (options?.now ?? new Date()).getTime();
+  if (!options?.fetchImpl) {
+    const cached = nearbyCache.get(cacheKey);
+    if (cached && cached.expiresAt > nowMs) {
+      return cached.value;
+    }
+  }
+
+  const fetchFn = options?.fetchImpl ?? globalThis.fetch;
+  const retrievedAt = (options?.now ?? new Date()).toISOString();
+  const byId = new Map<string, NearbyGooglePlaceRecord>();
+
+  if (input.includedTypes.length > 0) {
+    try {
+      const res = await fetchFn(PLACES_NEARBY_URL, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'X-Goog-Api-Key': env.GOOGLE_MAPS_API_KEY,
+          'X-Goog-FieldMask': PLACES_NEARBY_FIELD_MASK,
+        },
+        body: JSON.stringify({
+          includedTypes: input.includedTypes.slice(0, 5),
+          maxResultCount,
+          locationRestriction: {
+            circle: {
+              center: { latitude: input.location.lat, longitude: input.location.lng },
+              radius,
+            },
+          },
+        }),
+      });
+      if (res.ok) {
+        const json = (await res.json()) as GooglePlacesSearchResponse;
+        for (const item of json.places ?? []) {
+          const mapped = mapNearbyRecord(item, retrievedAt);
+          if (mapped && !byId.has(mapped.place.placeId)) {
+            byId.set(mapped.place.placeId, mapped);
+          }
+        }
+      } else {
+        options?.logger?.warn(`Google Places Nearby Search returned HTTP ${res.status}.`);
+      }
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : String(err);
+      options?.logger?.warn(`Google Places Nearby Search failed (${msg}).`);
+    }
+  }
+
+  // Bounded Text Search fallback for compound categories (e.g. "food court") or sparse nearby hits
+  if (input.textQueryFallback && byId.size < 3) {
+    try {
+      const res = await fetchFn(PLACES_SEARCH_URL, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'X-Goog-Api-Key': env.GOOGLE_MAPS_API_KEY,
+          'X-Goog-FieldMask': PLACES_NEARBY_FIELD_MASK,
+        },
+        body: JSON.stringify({
+          textQuery: input.textQueryFallback,
+          pageSize: Math.min(10, maxResultCount),
+          locationBias: {
+            circle: {
+              center: { latitude: input.location.lat, longitude: input.location.lng },
+              radius,
+            },
+          },
+        }),
+      });
+      if (res.ok) {
+        const json = (await res.json()) as GooglePlacesSearchResponse;
+        for (const item of json.places ?? []) {
+          const mapped = mapNearbyRecord(item, retrievedAt);
+          if (mapped && !byId.has(mapped.place.placeId)) {
+            byId.set(mapped.place.placeId, mapped);
+          }
+        }
+      } else {
+        options?.logger?.warn(`Google Places Text Search fallback returned HTTP ${res.status}.`);
+      }
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : String(err);
+      options?.logger?.warn(`Google Places Text Search fallback failed (${msg}).`);
+    }
+  }
+
+  const results = Array.from(byId.values());
+  if (!options?.fetchImpl && results.length > 0) {
+    nearbyCache.set(cacheKey, { value: results, expiresAt: nowMs + NEARBY_CACHE_TTL_MS });
+  }
+  return results;
 }
 
 interface GooglePlacesSearchResponse {
@@ -72,14 +249,151 @@ const PLACES_DETAIL_FULL_FIELD_MASK = [
   'navigationPoints',
 ].join(',');
 
+const PLACES_PHOTOS_FIELD_MASK = [
+  'id',
+  'displayName',
+  'googleMapsUri',
+  'photos',
+].join(',');
+
+export const GOOGLE_PLACE_PHOTO_NAME_REGEX =
+  /^places\/[A-Za-z0-9_-]+\/photos\/[A-Za-z0-9_-]+$/;
+
+export interface RawGooglePlacePhoto {
+  name?: string;
+  widthPx?: number;
+  heightPx?: number;
+  authorAttributions?: Array<{
+    displayName?: string;
+    uri?: string;
+    photoUri?: string;
+  }>;
+  flagContentUri?: string;
+  googleMapsUri?: string;
+}
+
 const SUPPLEMENT_CACHE_TTL_MS = 5 * 60 * 1000;
 const supplementCache = new Map<
   string,
   { value: { place?: Place; supplement: GooglePlaceSupplement }; expiresAt: number }
 >();
 
+const photoCache = new Map<
+  string,
+  {
+    value: { photos: RawGooglePlacePhoto[]; googleMapsUri?: string; retrievedAt: string };
+    expiresAt: number;
+  }
+>();
+
 export function clearPlaceSupplementCache(): void {
   supplementCache.clear();
+}
+
+export function clearPlacePhotoCache(): void {
+  photoCache.clear();
+}
+
+/**
+ * Fetches ephemeral Google Places API (New) photo metadata strictly for visual discovery.
+ * Never persists photo metadata or image bytes to disk/Firestore/GCS.
+ * Uses a dedicated field mask so /summary and /ask never incur unnecessary photo SKU charges.
+ */
+export async function fetchGooglePlacePhotos(
+  placeId: string,
+  options?: { fetchImpl?: typeof fetch; logger?: { warn: (msg: string) => void }; now?: Date },
+): Promise<{ photos: RawGooglePlacePhoto[]; googleMapsUri?: string; retrievedAt: string } | null> {
+  const trimmed = placeId.trim();
+  if (!trimmed || trimmed.startsWith('place_') || trimmed.startsWith('custom_')) return null;
+  if (!options?.fetchImpl && (!hasMapsApiKey() || process.env.DISABLE_LIVE_PLACES === 'true')) {
+    return null;
+  }
+
+  const nowMs = (options?.now ?? new Date()).getTime();
+  if (!options?.fetchImpl) {
+    const cached = photoCache.get(trimmed);
+    if (cached && cached.expiresAt > nowMs) {
+      return cached.value;
+    }
+  }
+
+  const fetchFn = options?.fetchImpl ?? globalThis.fetch;
+  try {
+    const res = await fetchFn(`${PLACES_DETAILS_BASE_URL}/${encodeURIComponent(trimmed)}`, {
+      method: 'GET',
+      headers: {
+        'X-Goog-Api-Key': env.GOOGLE_MAPS_API_KEY,
+        'X-Goog-FieldMask': PLACES_PHOTOS_FIELD_MASK,
+      },
+    });
+    if (!res.ok) {
+      options?.logger?.warn(
+        `Google Places photos returned HTTP ${res.status} for ${trimmed}.`,
+      );
+      return null;
+    }
+    const item = (await res.json()) as GooglePlaceItem & { photos?: RawGooglePlacePhoto[] };
+    const retrievedAt = (options?.now ?? new Date()).toISOString();
+    const result = {
+      photos: Array.isArray(item.photos) ? item.photos : [],
+      ...(item.googleMapsUri ? { googleMapsUri: item.googleMapsUri } : {}),
+      retrievedAt,
+    };
+    if (!options?.fetchImpl) {
+      photoCache.set(trimmed, { value: result, expiresAt: nowMs + SUPPLEMENT_CACHE_TTL_MS });
+    }
+    return result;
+  } catch (err) {
+    const msg = err instanceof Error ? err.message : String(err);
+    options?.logger?.warn(`Google Places photos lookup failed (${msg}).`);
+    return null;
+  }
+}
+
+/**
+ * Resolves a validated Google Places API (New) photo resource name to a short-lived HTTPS photoUri
+ * using skipHttpRedirect=true so the server never exposes GOOGLE_MAPS_API_KEY or stores raw bytes.
+ */
+export async function resolveGooglePlacePhotoUri(
+  photoName: string,
+  maxWidthPx = 800,
+  options?: { fetchImpl?: typeof fetch; logger?: { warn: (msg: string) => void } },
+): Promise<string | null> {
+  const trimmed = photoName.trim();
+  if (!GOOGLE_PLACE_PHOTO_NAME_REGEX.test(trimmed)) {
+    return null;
+  }
+  if (!options?.fetchImpl && (!hasMapsApiKey() || process.env.DISABLE_LIVE_PLACES === 'true')) {
+    return null;
+  }
+
+  const clampedWidth = Math.max(200, Math.min(1200, Math.round(Number.isFinite(maxWidthPx) ? maxWidthPx : 800)));
+  const fetchFn = options?.fetchImpl ?? globalThis.fetch;
+  try {
+    const res = await fetchFn(
+      `${PLACES_DETAILS_BASE_URL}/${trimmed}/media?maxWidthPx=${clampedWidth}&skipHttpRedirect=true`,
+      {
+        method: 'GET',
+        headers: {
+          'X-Goog-Api-Key': env.GOOGLE_MAPS_API_KEY,
+        },
+      },
+    );
+    if (!res.ok) {
+      options?.logger?.warn(`Google Places photo media returned HTTP ${res.status} for ${trimmed}.`);
+      return null;
+    }
+    const json = (await res.json()) as { photoUri?: unknown };
+    const uri = typeof json.photoUri === 'string' ? json.photoUri.trim() : '';
+    if (!uri.startsWith('https://')) {
+      return null;
+    }
+    return uri;
+  } catch (err) {
+    const msg = err instanceof Error ? err.message : String(err);
+    options?.logger?.warn(`Google Places photo media lookup failed (${msg}).`);
+    return null;
+  }
 }
 
 function mapSupplement(item: GooglePlaceItem, retrievedAt: string): GooglePlaceSupplement {

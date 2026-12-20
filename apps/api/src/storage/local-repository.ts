@@ -2,6 +2,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import type {
   AccessPulseCheckIn,
+  AssistanceRequest,
   Audit,
   Entrance,
   Finding,
@@ -10,7 +11,7 @@ import type {
   RemediationCase,
 } from '@accesspulse/shared';
 import { env } from '../config/env.js';
-import type { DataRepository, StoredUserAccount } from './types.js';
+import type { AssistanceRequestFilter, DataRepository, StoredUserAccount } from './types.js';
 
 interface LocalStoreShape {
   places: Record<string, Place>;
@@ -21,6 +22,7 @@ interface LocalStoreShape {
   users: Record<string, StoredUserAccount>;
   pulses: Record<string, AccessPulseCheckIn>;
   remediations: Record<string, RemediationCase>;
+  assistanceRequests: Record<string, AssistanceRequest>;
 }
 
 interface FixturePlacesFile {
@@ -47,6 +49,7 @@ export function buildSeededStore(): LocalStoreShape {
     users: {},
     pulses: {},
     remediations: {},
+    assistanceRequests: {},
   };
 
   for (const place of fixture.places) store.places[place.placeId] = place;
@@ -77,6 +80,7 @@ export class LocalJsonRepository implements DataRepository {
         users: parsed.users ?? {},
         pulses: parsed.pulses ?? {},
         remediations: parsed.remediations ?? {},
+        assistanceRequests: parsed.assistanceRequests ?? {},
       };
     } else if (seedIfMissing) {
       this.store = buildSeededStore();
@@ -91,6 +95,7 @@ export class LocalJsonRepository implements DataRepository {
         users: {},
         pulses: {},
         remediations: {},
+        assistanceRequests: {},
       };
     }
   }
@@ -269,5 +274,32 @@ export class LocalJsonRepository implements DataRepository {
     return Object.values(this.store.remediations)
       .filter((r) => r.beforeAuditId === beforeAuditId)
       .sort((a, b) => a.createdAt.localeCompare(b.createdAt));
+  }
+
+  async createAssistanceRequest(req: AssistanceRequest): Promise<AssistanceRequest> {
+    this.store.assistanceRequests[req.requestId] = req;
+    this.persist();
+    return req;
+  }
+
+  async getAssistanceRequest(requestId: string): Promise<AssistanceRequest | null> {
+    return this.store.assistanceRequests[requestId] ?? null;
+  }
+
+  async upsertAssistanceRequest(req: AssistanceRequest): Promise<AssistanceRequest> {
+    this.store.assistanceRequests[req.requestId] = req;
+    this.persist();
+    return req;
+  }
+
+  async listAssistanceRequests(filter?: AssistanceRequestFilter): Promise<AssistanceRequest[]> {
+    let items = Object.values(this.store.assistanceRequests);
+    if (filter?.placeId) items = items.filter((r) => r.placeId === filter.placeId);
+    if (filter?.requesterUid) items = items.filter((r) => r.requesterUid === filter.requesterUid);
+    if (filter?.shareWithCommunity !== undefined) {
+      items = items.filter((r) => r.shareWithCommunity === filter.shareWithCommunity);
+    }
+    if (filter?.status) items = items.filter((r) => r.status === filter.status);
+    return items.sort((a, b) => b.updatedAt.localeCompare(a.updatedAt));
   }
 }

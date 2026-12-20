@@ -52,8 +52,8 @@ export function TutorialProvider({ children }: { children: ReactNode }) {
   const { pathname } = useLocation();
   const navigate = useNavigate();
 
-  // Auto-surface the non-blocking interactive tour on first visit to Ask (/)
-  // Wait until HomeAskPage (lazy-loaded) has mounted its #ap-auto-tour-slot so all 6 steps are present.
+  // Auto-surface the interactive spotlight tour on first visit to Ask (/)
+  // Wait until HomeAskPage (lazy-loaded) mounts the voice orb so step 1 spotlight attaches cleanly.
   useEffect(() => {
     if (pathname !== '/') {
       setTourMode((prev) => (prev === 'auto' ? 'closed' : prev));
@@ -67,9 +67,9 @@ export function TutorialProvider({ children }: { children: ReactNode }) {
 
     const tryOpen = () => {
       if (cancelled || hasSeenTour()) return;
-      const slot = document.getElementById('ap-auto-tour-slot');
-      if (slot) {
-        setTourMode((prev) => (prev === 'closed' ? 'auto' : prev));
+      const orb = document.querySelector('[data-testid="tour-voice-orb"]');
+      if (orb) {
+        setTourMode((prev) => (prev === 'closed' ? 'modal' : prev));
         return;
       }
       if (attempts < 25) {
@@ -138,8 +138,8 @@ export function TutorialProvider({ children }: { children: ReactNode }) {
       <AudioTutorialGuide open={isOpen} onClose={closeGuide} initialStep={initialStep} />
       <InteractiveProductTour
         open={isTourOpen}
-        mode={tourMode === 'auto' ? 'auto' : 'modal'}
-        onClose={tourMode === 'auto' ? dismissAutoTour : closeTour}
+        mode="modal"
+        onClose={closeTour}
       />
     </TutorialContext.Provider>
   );

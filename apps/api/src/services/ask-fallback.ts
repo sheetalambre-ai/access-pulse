@@ -40,6 +40,136 @@ import {
 } from './ask-companion.js';
 import { stripTimestampsForSpeech, synthesizeSpeech } from './tts-service.js';
 import { localizeAccessibilityText } from './localize.js';
+import { runScenarioDiscovery } from './discovery-service.js';
+
+function isScenarioDiscoveryQuery(queryText: string): boolean {
+  const q = queryText.toLowerCase();
+  const hasDiscoverIntent =
+    /\b(find|search|show|list|discover|recommend|where\s+can\s+i\s+go|nearby|near\s+me|suitable\s+for|which|what|any|is\s+there(?:\s+a|\s+any)?|are\s+there(?:\s+any)?|with|having|has|have)\b|खोजें|ढूँढें|ढूंढें|बताओ|जवळचे|आसपास|शोधा|कहाँ\s+जा\s+सकत|कहां\s+जा\s+सकत|कुठे\s+जाऊ\s+शकत|कुठल्या|कोणत्या|कोणते|कुठे|कोठे|किस|कौन\s*से|कौन\s*सी|कहाँ|कहां|आहे|आहेत|है|हैं|वाले|वाला|असलेले/i.test(q);
+  const hasCategory =
+    /\b(hospitals?|clinics?|banks?|atms?|restaurants?|food\s*courts?|malls?|railway|metro|stations?|government|offices?|public\s+buildings?|pharmacies?|cafes?|places?)\b|अस्पताल|हॉस्पिटल|रुग्णालय|दवाखाना|बैंक|बँक|रेस्टॉरंट|रेस्तरां|हॉटेल|फूड\s*कोर्ट|मॉल|मेट्रो|रेल्वे|रेलवे|सरकारी|कार्यालय|स्थान|जगह|ठिकाण/i.test(q);
+  return hasDiscoverIntent && hasCategory;
+}
+
+async function hasExplicitLocalPlaceMatch(
+  storage: StorageBundle,
+  queryText: string,
+): Promise<boolean> {
+  const normQuery = transliterateDevanagariKeywords(queryText)
+    .toLowerCase()
+    .replace(/[^\p{L}\p{N}\s]+/gu, ' ')
+    .trim();
+  if (!normQuery) return false;
+
+  const tokens = normQuery
+    .split(/\s+/)
+    .filter((tok) => tok.length >= 2 && !PLACE_SEARCH_STOP_WORDS.has(tok));
+  if (tokens.length === 0) return false;
+
+  const allLocal = await storage.repo.searchPlaces();
+  for (const place of allLocal) {
+    const haystack = `${place.name} ${place.formattedAddress}`.toLowerCase();
+    let distinctiveHits = 0;
+    for (const tok of tokens) {
+      if (!GENERIC_PLACE_TOKENS.has(tok) && haystack.includes(tok)) {
+        distinctiveHits += 1;
+      }
+    }
+    if (distinctiveHits > 0) return true;
+  }
+  return false;
+}
+
+function localizeDiscoveryCategory(
+  categoryLabel: string,
+  language: LanguageCode,
+): string {
+  if (language === 'en') return categoryLabel;
+  const lower = categoryLabel.toLowerCase();
+  if (language === 'hi') {
+    if (lower.includes('hospital') || lower.includes('clinic')) return 'अस्पताल और क्लिनिक';
+    if (lower.includes('bank')) return 'बैंक';
+    if (lower.includes('food court')) return 'फूड कोर्ट';
+    if (lower.includes('restaurant')) return 'रेस्तरां';
+    if (lower.includes('mall')) return 'शॉपिंग मॉल';
+    if (lower.includes('metro')) return 'मेट्रो स्टेशन';
+    if (lower.includes('railway')) return 'रेलवे स्टेशन';
+    if (lower.includes('government')) return 'सरकारी कार्यालय';
+    if (lower.includes('pharmacy')) return 'फार्मेसी';
+    if (lower.includes('cafe')) return 'कैफ़े';
+    return 'स्थान';
+  }
+  // Marathi
+  if (lower.includes('hospital') || lower.includes('clinic')) return 'हॉस्पिटल आणि क्लिनिक';
+  if (lower.includes('bank')) return 'बँक';
+  if (lower.includes('food court')) return 'फूड कोर्ट';
+  if (lower.includes('restaurant')) return 'रेस्टॉरंट';
+  if (lower.includes('mall')) return 'शॉपिंग मॉल';
+  if (lower.includes('metro')) return 'मेट्रो स्थानक';
+  if (lower.includes('railway')) return 'रेल्वे स्थानक';
+  if (lower.includes('government')) return 'सरकारी कार्यालय';
+  if (lower.includes('pharmacy')) return 'मेडिकल स्टोअर';
+  if (lower.includes('cafe')) return 'कॅफे';
+  return 'ठिकाणे';
+}
+
+function formatSourceConflictWarning(
+  place: Place,
+  blockedRecords: HydratedEntranceRecord[],
+  latestInfo: LatestAvailableInformation,
+  language: LanguageCode,
+): string {
+  const googleSaysWheelchair =
+    place.googleAccessibilityOptions?.wheelchairAccessibleEntrance === true;
+  const hasAllBlockedConflict =
+    googleSaysWheelchair &&
+    Boolean(
+      latestInfo.conflictNotice &&
+        /Google Places lists a wheelchair-accessible entrance/i.test(latestInfo.conflictNotice),
+    );
+  const hasPulseConflict = Boolean(
+    latestInfo.conflictNotice && /community Pulse reports/i.test(latestInfo.conflictNotice),
+  );
+
+  const parts: string[] = [];
+
+  if (hasAllBlockedConflict) {
+    if (language === 'hi') {
+      parts.push(
+        'Google Places पर व्हीलचेयर-सुलभ प्रवेश लिखा है, लेकिन AccessPulse के प्रमाणित रूट वीडियो में प्रवेश रोकने वाले अवरोध मिले हैं। प्रमाणित रूट वीडियो पर ही भरोसा करें।',
+      );
+    } else if (language === 'mr') {
+      parts.push(
+        'Google Places वर व्हीलचेअर-सुलभ प्रवेश नमूद आहे, पण AccessPulse च्या पडताळलेल्या मार्ग व्हिडिओमध्ये प्रवेश अडवणारे अडथळे आढळले आहेत. पडताळलेल्या मार्ग व्हिडिओवरच विश्वास ठेवा.',
+      );
+    } else {
+      parts.push(
+        'Google Places lists a wheelchair-accessible entrance, but AccessPulse verified audits found barriers blocking entry. Trust the verified route video.',
+      );
+    }
+  } else if (googleSaysWheelchair && blockedRecords.length > 0) {
+    const blockedNames = blockedRecords.map((b) => b.card.entrance.label).join(', ');
+    if (language === 'hi') {
+      parts.push(
+        `ध्यान दें: Google Places पर व्हीलचेयर-सुलभ प्रवेश लिखा है, लेकिन AccessPulse के प्रमाणित रूट वीडियो में ${blockedNames} पर अवरोध मिले हैं — प्रमाणित रूट वीडियो पर भरोसा करें।`,
+      );
+    } else if (language === 'mr') {
+      parts.push(
+        `लक्षात ठेवा: Google Places वर व्हीलचेअर-सुलभ प्रवेश नमूद आहे, पण AccessPulse च्या पडताळलेल्या मार्ग व्हिडिओमध्ये ${blockedNames} वर अडथळे आढळले आहेत — पडताळलेल्या मार्ग व्हिडिओवर विश्वास ठेवा.`,
+      );
+    } else {
+      parts.push(
+        `Note: Google Places lists a wheelchair-accessible entrance here, but AccessPulse verified route video found barriers blocking ${blockedNames}. Trust the verified route video.`,
+      );
+    }
+  }
+
+  if (hasPulseConflict && latestInfo.conflictNotice) {
+    parts.push(latestInfo.conflictNotice);
+  }
+
+  return parts.join(' ').trim();
+}
 
 export interface AskFallbackRequest {
   queryText?: string;
@@ -583,10 +713,13 @@ function buildUnrecordedPlaceReply(
     else if (val === false) listedNo.push(label);
   };
 
-  checkOpt(opts.wheelchairAccessibleEntrance, 'wheelchair entrance', 'व्हीलचेयर प्रवेश', 'व्हीलचेअर प्रवेश');
-  checkOpt(opts.wheelchairAccessibleParking, 'accessible parking', 'पार्किंग', 'पार्किंग');
-  checkOpt(opts.wheelchairAccessibleRestroom, 'accessible restroom', 'शौचालय', 'स्वच्छतागृह');
-  checkOpt(opts.wheelchairAccessibleSeating, 'accessible seating', 'बैठने की व्यवस्था', 'बसण्याची सोय');
+  checkOpt(opts.wheelchairAccessibleEntrance, 'wheelchair-accessible entrance', 'व्हीलचेयर-सुलभ प्रवेश', 'व्हीलचेअर-सुलभ प्रवेश');
+  checkOpt(opts.wheelchairAccessibleParking, 'accessible parking', 'सुलभ पार्किंग', 'सुलभ पार्किंग');
+  checkOpt(opts.wheelchairAccessibleRestroom, 'accessible restroom', 'सुलभ शौचालय', 'सुलभ स्वच्छतागृह');
+  checkOpt(opts.wheelchairAccessibleSeating, 'accessible seating', 'सुलभ बैठने की व्यवस्था', 'सुलभ बसण्याची सोय');
+
+  const hasAnyGoogleFlags = listedYes.length > 0 || listedNo.length > 0;
+  const addressPart = place.formattedAddress ? ` (${place.formattedAddress})` : '';
 
   const pulseNoteEn =
     pulses.length > 0
@@ -604,28 +737,25 @@ function buildUnrecordedPlaceReply(
   const pinCount = (googleSupplement?.entrances?.length ?? 0) + (googleSupplement?.navigationPoints?.length ?? 0);
 
   if (language === 'hi') {
-    const baseline =
-      listedYes.length > 0 || listedNo.length > 0
-        ? `बाहरी स्रोत Google Places के अनुसार (${retrievedOn} को प्राप्त) ${listedYes.length > 0 ? `उपलब्ध: ${listedYes.join(', ')}` : ''}${listedYes.length > 0 && listedNo.length > 0 ? '; ' : ''}${listedNo.length > 0 ? `सूचीबद्ध नहीं: ${listedNo.join(', ')}` : ''}।`
-        : 'Google Places पर भी प्रवेश से जुड़ी जानकारी उपलब्ध नहीं है।';
-    return `मुझे ${place.name} मिल गया, लेकिन इसका कोई प्रमाणित प्रवेश ऑडिट अभी उपलब्ध नहीं है।${pulseNoteHi} ${baseline} मैं ड्रॉप-ऑफ़ से दरवाज़े तक का रास्ता समतल या सुरक्षित होने की पुष्टि नहीं कर सकता। नीचे आप संभावित प्रवेश और मैप देख सकते हैं, ड्राइवर के लिए निर्देश बना सकते हैं, और पूछने वाले सवाल तैयार पा सकते हैं।`;
+    const googlePart = hasAnyGoogleFlags
+      ? `Google Places (${retrievedOn} को प्राप्त) के अनुसार ${listedYes.length > 0 ? `${listedYes.join(', ')} उपलब्ध होने का सुझाव है` : ''}${listedYes.length > 0 && listedNo.length > 0 ? '; ' : ''}${listedNo.length > 0 ? `${listedNo.join(', ')} सूचीबद्ध नहीं है` : ''} (जब तक कोई रूट वीडियो अलग जानकारी न दे, इसे प्रमाणित आधार माना गया है), लेकिन अभी तक कोई नवीनतम प्रवेश वीडियो उपलब्ध नहीं है।`
+      : 'Google Places पर यह स्थान मौजूद है, लेकिन वहाँ प्रवेश से जुड़ी विशेषताएँ सूचीबद्ध नहीं हैं और अभी तक कोई नवीनतम प्रवेश वीडियो उपलब्ध नहीं है। मैं अभी रास्ता समतल होने की पुष्टि नहीं कर सकता।';
+    return `मुझे Google Places पर ${place.name}${addressPart} मिला। ${googlePart}${pulseNoteHi} नीचे आप संभावित प्रवेश व मैप देख सकते हैं, ड्राइवर के लिए निर्देश बना सकते हैं और पूछने वाले सवाल पा सकते हैं।`;
   }
   if (language === 'mr') {
-    const baseline =
-      listedYes.length > 0 || listedNo.length > 0
-        ? `बाह्य स्रोत Google Places नुसार (${retrievedOn} रोजी मिळालेले) ${listedYes.length > 0 ? `उपलब्ध: ${listedYes.join(', ')}` : ''}${listedYes.length > 0 && listedNo.length > 0 ? '; ' : ''}${listedNo.length > 0 ? `नमूद नाही: ${listedNo.join(', ')}` : ''}.`
-        : 'Google Places वरही प्रवेशाची माहिती उपलब्ध नाही.';
-    return `मला ${place.name} सापडले, पण याचे कोणतेही पडताळलेले प्रवेशद्वार ऑडिट अद्याप उपलब्ध नाही.${pulseNoteMr} ${baseline} ड्रॉप-ऑफ ते दारापर्यंतचा मार्ग पायऱ्यांशिवाय आहे याची मी खात्री देऊ शकत नाही. खाली तुम्ही संभाव्य प्रवेश व नकाशा पाहू शकता, ड्रायव्हरसाठी सूचना तयार करू शकता आणि विचारण्याचे प्रश्न पाहू शकता.`;
+    const googlePart = hasAnyGoogleFlags
+      ? `Google Places नुसार (${retrievedOn} रोजी मिळालेले) ${listedYes.length > 0 ? `${listedYes.join(', ')} असल्याचे सुचवले आहे` : ''}${listedYes.length > 0 && listedNo.length > 0 ? '; ' : ''}${listedNo.length > 0 ? `${listedNo.join(', ')} नमूद नाही` : ''} (जोवर कोणताही मार्ग व्हिडिओ वेगळे सांगत नाही तोवर हे पडताळलेले मानले जाते), पण अद्याप कोणताही नवीनतम प्रवेश व्हिडिओ उपलब्ध नाही.`
+      : 'Google Places वर हे ठिकाण आहे, पण तिथे प्रवेशाची कोणतीही वैशिष्ट्ये नमूद नाहीत आणि अद्याप कोणताही नवीनतम प्रवेश व्हिडिओ उपलब्ध नाही. मार्ग पायऱ्यांशिवाय आहे याची मी खात्री देऊ शकत नाही.';
+    return `मला Google Places वर ${place.name}${addressPart} सापडले. ${googlePart}${pulseNoteMr} खाली तुम्ही संभाव्य प्रवेश व नकाशा पाहू शकता, ड्रायव्हरसाठी सूचना तयार करू शकता आणि विचारण्याचे प्रश्न पाहू शकता.`;
   }
-  const baseline =
-    listedYes.length > 0 || listedNo.length > 0
-      ? `External source Google Places (retrieved on ${retrievedOn}) lists ${listedYes.length > 0 ? `available: ${listedYes.join(', ')}` : ''}${listedYes.length > 0 && listedNo.length > 0 ? '; ' : ''}${listedNo.length > 0 ? `not listed: ${listedNo.join(', ')}` : ''}.`
-      : 'No Google Places accessibility attributes are listed yet.';
+  const googlePart = hasAnyGoogleFlags
+    ? `Google Places suggests ${listedYes.length > 0 ? `${listedYes.join(', ')}` : ''}${listedYes.length > 0 && listedNo.length > 0 ? ' and not listed: ' : ''}${listedNo.length > 0 ? `${listedNo.join(', ')}` : ''} (retrieved ${retrievedOn}; treated as verified unless an uploaded route video says otherwise), but there is no latest entrance video yet.`
+    : `Google Places confirms this place exists, but lists no accessibility attributes and there is no latest entrance video yet, so I cannot confirm that the ${profileLabel} route is step-free.`;
   const pinHint =
     pinCount > 0
       ? ` I found ${pinCount} possible Google entrance or drop-off pin${pinCount > 1 ? 's' : ''} to review on the map.`
       : '';
-  return `I found ${place.name}, but no verified entrance audit is available yet for a ${profileLabel} route.${pulseNoteEn} ${baseline}${pinHint} I cannot confirm that the entrance-to-drop-off route is step-free until we have verified evidence — use the tools below to inspect possible entrances, prepare driver instructions, or ask the facility before you travel.`;
+  return `I found ${place.name}${addressPart} on Google Places. ${googlePart}${pulseNoteEn}${pinHint} Use the tools below to inspect possible entrances, prepare driver instructions, or ask the facility before you travel.`;
 }
 
 function topicLabelForLang(topic: TopicDescriptor, language: LanguageCode): string {
@@ -772,20 +902,160 @@ export async function handleAskFallback(
         }
       : req.profile;
 
+  const shouldRunScenarioDiscovery =
+    !req.placeId &&
+    isScenarioDiscoveryQuery(transcript) &&
+    !(await hasExplicitLocalPlaceMatch(storage, transcript));
+
   const detectedDestinationQuery = extractDestinationQuery(transcript);
-  const place = await resolveTargetPlace(
-    storage,
-    transcript,
-    detectedDestinationQuery,
-    req.placeId,
-    options?.searchPlacesImpl,
-  );
+  const place = shouldRunScenarioDiscovery
+    ? null
+    : await resolveTargetPlace(
+        storage,
+        transcript,
+        detectedDestinationQuery,
+        req.placeId,
+        options?.searchPlacesImpl,
+      );
 
   let answerText: string;
   let citedPlaceId: string | undefined;
   let citedEntranceId: string | undefined;
   let citedFindingId: string | undefined;
   let companion: AskCompanionPayload;
+
+  if (shouldRunScenarioDiscovery) {
+    const discovery = await runScenarioDiscovery(
+      storage,
+      { query: transcript, profile: effectiveProfile },
+      { enableGemini: options?.enableGeminiPhrasing ?? false, now },
+    );
+    const top = discovery.results.slice(0, 3);
+    const catLocalized = localizeDiscoveryCategory(discovery.scenario.categoryLabel, req.language);
+    const placeNames = top.map((r) => r.place.name);
+    const googleWheelchairNames = top
+      .filter((r) => r.place.googleAccessibilityOptions.wheelchairAccessibleEntrance === true)
+      .map((r) => r.place.name);
+    const uploadedVerifiedMatches = top.filter(
+      (r) =>
+        r.matchingAttributes.some((a) => a.sourceType === 'verified_audit') &&
+        (r.classification === 'confirmed_match' || r.classification === 'partial_match'),
+    );
+    const conflictPlaces = top.filter(
+      (r) =>
+        r.place.googleAccessibilityOptions.wheelchairAccessibleEntrance === true &&
+        r.classification === 'known_barrier' &&
+        r.overallVerdict?.status === 'not_usable',
+    );
+    const hasLiftTopic = detectTopics(transcript).some((t) => t.key === 'lift');
+    const anyUploadedVideoForTop = top.some(
+      (r) =>
+        r.matchingAttributes.some((a) => a.sourceType === 'verified_audit') ||
+        Boolean(r.overallVerdict?.checkedAt),
+    );
+    const liftVerifiedOnAny = discovery.results.some((r) =>
+      r.matchingAttributes.some(
+        (a) => a.key === 'lift_elevator' && a.sourceType === 'verified_audit',
+      ),
+    );
+
+    if (req.language === 'hi') {
+      if (top.length === 0) {
+        answerText = `Google Places और AccessPulse में इस खोज के लिए अभी कोई ${catLocalized} नहीं मिला। आप Discover टैब से दायरा बढ़ा सकते हैं या सत्यापन अनुरोध (Request Assistance) बना सकते हैं।`;
+      } else {
+        const firstPart = `Google Places के अनुसार आसपास ये ${catLocalized} मौजूद हैं: ${placeNames.join(', ')}${googleWheelchairNames.length > 0 ? ` (व्हीलचेयर-सुलभ प्रवेश का सुझाव: ${googleWheelchairNames.join(', ')})` : ''}।`;
+        const videoPart =
+          hasLiftTopic && !liftVerifiedOnAny
+            ? `${uploadedVerifiedMatches.length > 0 ? ` ${uploadedVerifiedMatches.map((r) => r.place.name).join(', ')} का प्रवेश वीडियो सत्यापित है, लेकिन` : ' Google Places इन्हें दिखाता है, लेकिन'} अभी तक किसी नवीनतम प्रवेश वीडियो में लिफ़्ट की पुष्टि उपलब्ध नहीं है।`
+            : uploadedVerifiedMatches.length > 0
+              ? ` AccessPulse के प्रमाणित रूट वीडियो से सत्यापित: ${uploadedVerifiedMatches.map((r) => r.place.name).join(', ')}।`
+              : !anyUploadedVideoForTop
+                ? ' Google Places इनका सुझाव देता है, लेकिन अभी तक कोई नवीनतम प्रवेश वीडियो उपलब्ध नहीं है।'
+                : ' अन्य स्थानों के लिए अभी तक कोई नवीनतम प्रवेश वीडियो उपलब्ध नहीं है।';
+        const conflictPart =
+          conflictPlaces.length > 0
+            ? ` ध्यान दें: ${conflictPlaces.map((r) => r.place.name).join(', ')} में Google Places व्हीलचेयर प्रवेश दिखाता है, लेकिन AccessPulse के प्रमाणित रूट वीडियो में अवरोध मिले हैं — प्रमाणित रूट वीडियो पर ही भरोसा करें।`
+            : '';
+        answerText = `${firstPart}${videoPart}${conflictPart} पूरी सूची और मैप के लिए Discover टैब खोलें।`;
+      }
+    } else if (req.language === 'mr') {
+      if (top.length === 0) {
+        answerText = `Google Places आणि AccessPulse मध्ये या शोधासाठी अद्याप कोणतेही ${catLocalized} सापडले नाही. तुम्ही Discover टॅबवरून शोध क्षेत्र वाढवू शकता किंवा पडताळणीची विनंती करू शकता.`;
+      } else {
+        const firstPart = `Google Places नुसार जवळपास ही ${catLocalized} आहेत: ${placeNames.join(', ')}${googleWheelchairNames.length > 0 ? ` (व्हीलचेअर-सुलभ प्रवेशाचे संकेत: ${googleWheelchairNames.join(', ')})` : ''}.`;
+        const videoPart =
+          hasLiftTopic && !liftVerifiedOnAny
+            ? `${uploadedVerifiedMatches.length > 0 ? ` ${uploadedVerifiedMatches.map((r) => r.place.name).join(', ')} चा प्रवेश व्हिडिओ पडताळलेला आहे, पण` : ' Google Places ही ठिकाणे सुचवते, पण'} लिफ्टची खात्री करणारा नवीनतम प्रवेश व्हिडिओ अद्याप उपलब्ध नाही.`
+            : uploadedVerifiedMatches.length > 0
+              ? ` AccessPulse च्या पडताळलेल्या मार्ग व्हिडिओनुसार सत्यापित: ${uploadedVerifiedMatches.map((r) => r.place.name).join(', ')}.`
+              : !anyUploadedVideoForTop
+                ? ' Google Places यांचा सल्ला देते, पण अद्याप कोणताही नवीनतम प्रवेश व्हिडिओ उपलब्ध नाही.'
+                : ' इतर ठिकाणांसाठी अद्याप नवीनतम प्रवेश व्हिडिओ उपलब्ध नाही.';
+        const conflictPart =
+          conflictPlaces.length > 0
+            ? ` लक्षात ठेवा: ${conflictPlaces.map((r) => r.place.name).join(', ')} साठी Google Places व्हीलचेअर प्रवेश दाखवते, पण AccessPulse च्या पडताळलेल्या मार्ग व्हिडिओमध्ये अडथळे आढळले आहेत — पडताळलेल्या व्हिडिओवरच विश्वास ठेवा.`
+            : '';
+        answerText = `${firstPart}${videoPart}${conflictPart} नकाशा आणि सविस्तर माहितीसाठी Discover टॅब उघडा.`;
+      }
+    } else {
+      if (top.length === 0) {
+        answerText = `No ${discovery.scenario.categoryLabel.toLowerCase()} matched on Google Places or AccessPulse yet. Open Discover to widen the radius or submit a verification request.`;
+      } else {
+        const firstPart = `Google Places found these nearby ${discovery.scenario.categoryLabel.toLowerCase()}: ${placeNames.join(', ')}${googleWheelchairNames.length > 0 ? ` (Google Places suggests a wheelchair-accessible entrance at ${googleWheelchairNames.join(', ')})` : ''}.`;
+        const videoPart =
+          hasLiftTopic && !liftVerifiedOnAny
+            ? `${uploadedVerifiedMatches.length > 0 ? ` Entrance video exists for ${uploadedVerifiedMatches.map((r) => r.place.name).join(', ')}, but` : ' Google Places suggests these options, but'} there is no latest entrance video yet confirming lift access.`
+            : uploadedVerifiedMatches.length > 0
+              ? ` Verified by uploaded route video: ${uploadedVerifiedMatches.map((r) => r.place.name).join(', ')}.`
+              : !anyUploadedVideoForTop
+                ? ' Google Places suggests these options, but there is no latest entrance video yet.'
+                : ' For the other places, there is no latest entrance video yet.';
+        const conflictPart =
+          conflictPlaces.length > 0
+            ? ` Warning: Google Places lists a wheelchair-accessible entrance at ${conflictPlaces.map((r) => r.place.name).join(', ')}, but AccessPulse verified audits found barriers blocking entry — trust the verified route video.`
+            : '';
+        answerText = `${firstPart}${videoPart}${conflictPart} Open Discover to view the map or request verification.`;
+      }
+    }
+
+    const first = top[0];
+    if (first) citedPlaceId = first.place.placeId;
+    companion = buildAskCompanionPayload({
+      intent,
+      effectiveProfilePreset: effectiveProfile.preset,
+      detectedDestinationQuery: discovery.scenario.categoryLabel,
+      language: req.language,
+      place: first?.place ?? null,
+      entrances: [],
+      pulses: [],
+      googleSupplement: null,
+    });
+
+    let audioBase64 = '';
+    if (req.includeAudio !== false) {
+      try {
+        const tts = await synthesizeSpeech(
+          {
+            text: stripTimestampsForSpeech(answerText),
+            language: req.language,
+            speechRate: effectiveProfile.speechRate,
+          },
+          storage,
+          { client: options?.client },
+        );
+        audioBase64 = tts.audioBuffer.toString('base64');
+      } catch {
+        audioBase64 = '';
+      }
+    }
+    return {
+      transcript,
+      answerText,
+      audioBase64,
+      ...(citedPlaceId ? { citedPlaceId } : {}),
+      companion,
+    };
+  }
 
   if (!place) {
     answerText = buildNoPlaceReply(detectedDestinationQuery || transcript, effectiveProfile, req.language);
@@ -901,16 +1171,51 @@ export async function handleAskFallback(
       now,
     });
 
-    const overallVerdict: VerdictResult = bestRecord
-      ? bestRecord.card.verdict
-      : {
-          status: 'unknown',
-          oneLineReason: 'No verified entrance audit available yet.',
-          decidingFindings: [],
-          isStale: false,
-          daysSinceChecked: null,
-          checkedAt: null,
-        };
+    const hasNegativeLivePulse = placePulses.some(
+      (p) =>
+        p.status === 'blocked_temporarily' ||
+        p.status === 'lift_out' ||
+        p.status === 'hazard_new',
+    );
+    const wheelchairProfile =
+      effectiveProfile.preset === 'manual_wheelchair' ||
+      effectiveProfile.preset === 'power_wheelchair' ||
+      effectiveProfile.preset === 'walker_crutches' ||
+      effectiveProfile.preset === 'elderly_fatigue';
+    const googleEntranceFlag =
+      effectivePlace.googleAccessibilityOptions?.wheelchairAccessibleEntrance;
+
+    const overallVerdict: VerdictResult =
+      hasConfirmedAudit && bestRecord
+        ? bestRecord.card.verdict
+        : !hasNegativeLivePulse && wheelchairProfile && googleEntranceFlag === true
+          ? {
+              status: 'usable',
+              oneLineReason:
+                'Google Places suggests a wheelchair-accessible entrance (treated as verified), but there is no latest entrance video yet — an uploaded video overrides this if barriers exist.',
+              decidingFindings: [],
+              isStale: false,
+              daysSinceChecked: null,
+              checkedAt: null,
+            }
+          : wheelchairProfile && googleEntranceFlag === false
+            ? {
+                status: 'not_usable',
+                oneLineReason:
+                  'Google Places suggests no wheelchair-accessible entrance, and there is no latest entrance video yet.',
+                decidingFindings: [],
+                isStale: false,
+                daysSinceChecked: null,
+                checkedAt: null,
+              }
+            : {
+                status: 'unknown',
+                oneLineReason: 'No verified entrance audit available yet.',
+                decidingFindings: [],
+                isStale: false,
+                daysSinceChecked: null,
+                checkedAt: null,
+              };
 
     const bestEntranceId =
       bestRecord && bestRecord.card.verdict.status !== 'unknown'
@@ -1022,6 +1327,12 @@ export async function handleAskFallback(
             targetRecord.card.entrance.entranceId,
             req.language,
           );
+          const conflictNote = formatSourceConflictWarning(
+            effectivePlace,
+            blockedRecords,
+            latestInfo,
+            req.language,
+          );
 
           // If user asked about a blocked gate specifically, recommend a usable alternative if one exists
           const betterAlt =
@@ -1036,7 +1347,7 @@ export async function handleAskFallback(
                 : `Use ${betterAlt.card.entrance.label} instead (${VERDICT_WORD.en[betterAlt.card.verdict.status]}).`
             : '';
 
-          answerText = `${place.name} (${verdictWord}) — ${topicPieces.join(' ')} ${betterAltNote} ${blockedNote}${stale} ${cue}`
+          answerText = `${place.name} (${verdictWord}) — ${topicPieces.join(' ')} ${betterAltNote} ${blockedNote} ${conflictNote}${stale} ${cue}`
             .replace(/\s+/g, ' ')
             .trim();
         } else {
@@ -1047,6 +1358,12 @@ export async function handleAskFallback(
           const blockedNote = formatBlockedEntrancesWarning(
             blockedRecords,
             targetRecord.card.entrance.entranceId,
+            req.language,
+          );
+          const conflictNote = formatSourceConflictWarning(
+            effectivePlace,
+            blockedRecords,
+            latestInfo,
             req.language,
           );
 
@@ -1063,15 +1380,15 @@ export async function handleAskFallback(
             : '';
 
           if (req.language === 'hi') {
-            answerText = `${place.name} — ${targetRecord.card.entrance.label}: ${verdictWord} (${reason})। ${betterAltNote} ${blockedNote}${stale} ${cue}`
+            answerText = `${place.name} — ${targetRecord.card.entrance.label}: ${verdictWord} (${reason})। ${betterAltNote} ${blockedNote} ${conflictNote}${stale} ${cue}`
               .replace(/\s+/g, ' ')
               .trim();
           } else if (req.language === 'mr') {
-            answerText = `${place.name} — ${targetRecord.card.entrance.label}: ${verdictWord} (${reason}). ${betterAltNote} ${blockedNote}${stale} ${cue}`
+            answerText = `${place.name} — ${targetRecord.card.entrance.label}: ${verdictWord} (${reason}). ${betterAltNote} ${blockedNote} ${conflictNote}${stale} ${cue}`
               .replace(/\s+/g, ' ')
               .trim();
           } else {
-            answerText = `${targetRecord.card.entrance.label} at ${place.name}: ${verdictWord} — ${reason}. ${betterAltNote} ${blockedNote}${stale} ${cue}`
+            answerText = `${targetRecord.card.entrance.label} at ${place.name}: ${verdictWord} — ${reason}. ${betterAltNote} ${blockedNote} ${conflictNote}${stale} ${cue}`
               .replace(/\s+/g, ' ')
               .trim();
           }

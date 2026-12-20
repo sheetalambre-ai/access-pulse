@@ -153,7 +153,7 @@ export function AccessPulseExplainer() {
       <section
         aria-label={copy.heading}
         data-testid="access-pulse-explainer"
-        className="ap-animate-fade-up mx-auto flex max-w-5xl flex-wrap items-center justify-between gap-2 rounded-full border border-[var(--ap-primary-border)] bg-[var(--ap-primary-soft)]/70 px-4 py-2"
+        className="ap-animate-fade-up flex w-full flex-wrap items-center justify-between gap-3 rounded-full border border-[var(--ap-primary-border)] bg-[var(--ap-primary-soft)]/70 px-5 py-2.5"
       >
         <button
           type="button"
@@ -202,7 +202,7 @@ export function AccessPulseExplainer() {
     <section
       aria-labelledby="access-pulse-explainer-heading"
       data-testid="access-pulse-explainer"
-      className="ap-animate-fade-up ap-stagger-2 ap-card mx-auto max-w-5xl overflow-hidden border-[var(--ap-primary-border)]/80 p-5 sm:p-6"
+      className="ap-animate-fade-up ap-stagger-2 ap-card w-full overflow-hidden border-[var(--ap-primary-border)]/80 p-6 sm:p-7 lg:p-8"
     >
       <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
         <div className="space-y-1">
@@ -234,8 +234,8 @@ export function AccessPulseExplainer() {
       </div>
 
       {/* Two-column visual definition cards */}
-      <div className="mt-5 grid grid-cols-1 gap-4 md:grid-cols-2">
-        <article className="ap-animate-fade-up ap-stagger-2 flex flex-col gap-3 rounded-[var(--ap-radius)] border border-[var(--ap-primary-border)] bg-[var(--ap-primary-soft)]/70 p-4 sm:p-5">
+      <div className="mt-6 grid grid-cols-1 gap-5 md:grid-cols-2">
+        <article className="ap-animate-fade-up ap-stagger-2 flex flex-col gap-3 rounded-[var(--ap-radius)] border border-[var(--ap-primary-border)] bg-[var(--ap-primary-soft)]/70 p-5 sm:p-6">
           <div className="flex items-center justify-between gap-3">
             <div className="flex items-center gap-3">
               <span
@@ -272,7 +272,7 @@ export function AccessPulseExplainer() {
           </span>
         </article>
 
-        <article className="ap-animate-fade-up ap-stagger-3 flex flex-col gap-3 rounded-[var(--ap-radius)] border border-[var(--ap-usable-border)]/50 bg-[var(--ap-usable-bg)]/80 p-4 sm:p-5">
+        <article className="ap-animate-fade-up ap-stagger-3 flex flex-col gap-3 rounded-[var(--ap-radius)] border border-[var(--ap-usable-border)]/50 bg-[var(--ap-usable-bg)]/80 p-5 sm:p-6">
           <div className="flex items-center justify-between gap-3">
             <div className="flex items-center gap-3">
               <span
@@ -315,7 +315,7 @@ export function AccessPulseExplainer() {
       </div>
 
       {/* Compact 3-step visual quick-start strip */}
-      <div className="ap-secondary-detail mt-5 rounded-2xl border border-[var(--ap-border)] bg-[var(--ap-surface-muted)]/50 p-3.5 sm:p-4">
+      <div className="ap-secondary-detail mt-6 rounded-2xl border border-[var(--ap-border)] bg-[var(--ap-surface-muted)]/50 p-4 sm:p-5">
         <p className="mb-2.5 text-xs font-bold uppercase tracking-wider text-[var(--ap-text-muted)]">
           {copy.stepsHeading}
         </p>
@@ -335,7 +335,7 @@ export function AccessPulseExplainer() {
       </div>
 
       {/* Action Row */}
-      <div className="mt-5 flex flex-wrap items-center gap-3">
+      <div className="mt-6 flex flex-wrap items-center gap-3 pt-1">
         <button
           type="button"
           onClick={() => openGuide(0)}

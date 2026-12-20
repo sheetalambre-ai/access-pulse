@@ -61,6 +61,7 @@ export const env = {
 
   GOOGLE_MAPS_API_KEY: process.env.GOOGLE_MAPS_API_KEY ?? '',
   VITE_GOOGLE_MAPS_API_KEY: process.env.VITE_GOOGLE_MAPS_API_KEY ?? '',
+  YOUTUBE_API_KEY: process.env.YOUTUBE_API_KEY ?? '',
 
   GCP_PROJECT_ID: process.env.GCP_PROJECT_ID ?? '',
   GCS_BUCKET_NAME: process.env.GCS_BUCKET_NAME ?? '',

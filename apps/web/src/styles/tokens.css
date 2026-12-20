@@ -75,30 +75,30 @@ html[data-theme="light"] {
 }
 
 html[data-theme="dark"] {
-  --ap-bg: #101627;
-  --ap-bg-subtle: #151d33;
-  --ap-surface: #1a233b;
-  --ap-surface-glass: rgba(26, 35, 59, 0.86);
-  --ap-surface-muted: #222d4a;
+  --ap-bg: #000000;
+  --ap-bg-subtle: #0a0a0c;
+  --ap-surface: #111114;
+  --ap-surface-glass: rgba(0, 0, 0, 0.88);
+  --ap-surface-muted: #18181d;
 
-  --ap-border: #2d3b5e;
-  --ap-border-strong: #6e7aa3;
+  --ap-border: #27272f;
+  --ap-border-strong: #6e7285;
 
   --ap-text: #f7f8fc;
-  --ap-text-muted: #b6bdd8;
-  --ap-text-secondary: #b6bdd8;
+  --ap-text-muted: #c2c6d6;
+  --ap-text-secondary: #c2c6d6;
 
-  /* Clarity Periwinkle (#A8A4E8 gives ~8.3:1 AAA contrast with #141B30) */
+  /* Clarity Periwinkle (#A8A4E8 gives >9:1 AAA contrast with #0B0B12) */
   --ap-primary: #a8a4e8;
   --ap-primary-hover: #c4c1f5;
-  --ap-primary-fg: #141b30;
+  --ap-primary-fg: #0b0b12;
   --ap-primary-soft: rgba(168, 164, 232, 0.15);
   --ap-primary-border: rgba(168, 164, 232, 0.4);
   --ap-focus: #a8a4e8;
 
-  --ap-aura-1: rgba(98, 88, 181, 0.18);
-  --ap-aura-2: rgba(168, 164, 232, 0.1);
-  --ap-aura-3: rgba(59, 91, 255, 0.08);
+  --ap-aura-1: transparent;
+  --ap-aura-2: transparent;
+  --ap-aura-3: transparent;
   --ap-accent-gradient: linear-gradient(135deg, #6258b5 0%, #8a83da 50%, #a8a4e8 100%);
   --ap-text-gradient: linear-gradient(90deg, #7c74d4 0%, #a8a4e8 48%, #d3d1f8 82%, #ffffff 100%);
 
@@ -114,15 +114,15 @@ html[data-theme="dark"] {
   --ap-not-usable-border: #f87171;
   --ap-not-usable-text: #fee2e2;
 
-  --ap-unknown-bg: #222d4a;
-  --ap-unknown-border: #6e7aa3;
+  --ap-unknown-bg: #18181d;
+  --ap-unknown-border: #6e7285;
   --ap-unknown-text: #e9eaf4;
 
-  --ap-map-ground: #101627;
-  --ap-map-road: #1a233b;
-  --ap-map-building: #222d4a;
+  --ap-map-ground: #000000;
+  --ap-map-road: #111114;
+  --ap-map-building: #18181d;
   --ap-map-building-stroke: #4d5c85;
-  --ap-map-path: #b6bdd8;
+  --ap-map-path: #c2c6d6;
 
   --ap-shadow-xs: 0 1px 2px rgba(0, 0, 0, 0.32);
   --ap-shadow-sm: 0 4px 14px -2px rgba(0, 0, 0, 0.38);

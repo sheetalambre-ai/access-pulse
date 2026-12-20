@@ -13,6 +13,9 @@ import { HomeAskPage } from './ask/HomeAskPage';
 const OnboardingPage = lazy(() =>
   import('./onboarding/OnboardingPage').then((m) => ({ default: m.OnboardingPage })),
 );
+const DiscoverPage = lazy(() =>
+  import('./discover/DiscoverPage').then((m) => ({ default: m.DiscoverPage })),
+);
 const PlaceDetailPage = lazy(() =>
   import('./ask/PlaceDetailPage').then((m) => ({ default: m.PlaceDetailPage })),
 );
@@ -43,6 +46,7 @@ export function App() {
                       <Routes>
                         <Route path="/" element={<HomeAskPage />} />
                         <Route path="/ask" element={<Navigate to="/" replace />} />
+                        <Route path="/discover" element={<DiscoverPage />} />
                         <Route path="/onboarding" element={<OnboardingPage />} />
                         <Route path="/places/:placeId" element={<PlaceDetailPage />} />
                         <Route path="/capture" element={<CapturePage />} />

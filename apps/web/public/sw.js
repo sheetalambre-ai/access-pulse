@@ -51,6 +51,10 @@ self.addEventListener('fetch', (event) => {
     pathname.startsWith('/api/auth/') ||
     pathname.startsWith('/api/live-token') ||
     pathname.startsWith('/api/speak') ||
+    pathname === '/api/places/photo' ||
+    pathname.startsWith('/api/discover') ||
+    pathname.startsWith('/api/assistance-requests') ||
+    pathname.endsWith('/visual-discovery') ||
     pathname.startsWith('/media/videos/')
   ) {
     return;

@@ -13,3 +13,6 @@ coverage/
 playwright-report/
 test-results/
 access-pulse-cloudrun.zip
+videos/
+access-pulse-demo-*.mp4
+test-ramp-walkthrough.mp4

@@ -27,11 +27,21 @@ export function PulseWaveRibbon({ className = '' }: { className?: string }) {
   const uid = useId().replace(/:/g, '');
   const clarityGradId = `ap-wave-clarity-${uid}`;
   const navyGradId = `ap-wave-navy-${uid}`;
+  const energyGradId = `ap-wave-energy-${uid}`;
+  const glowFilterId = `ap-wave-glow-${uid}`;
+
+  // Periodic 960px wave paths so translating by -960px loops seamlessly
+  const backWavePath =
+    'M0 72 C 120 26, 240 108, 360 66 C 480 24, 600 104, 720 62 C 840 20, 900 84, 960 72 L 960 128 L 0 128 Z';
+  const midWavePath =
+    'M0 80 C 120 112, 240 34, 360 74 C 480 114, 600 38, 720 76 C 840 114, 900 60, 960 80 L 960 128 L 0 128 Z';
+  const crestLinePath =
+    'M0 76 C 120 36, 240 102, 360 70 C 480 38, 600 100, 720 68 C 840 36, 900 84, 960 76';
 
   return (
     <div
       aria-hidden="true"
-      className={`ap-wave-ribbon ap-secondary-detail pointer-events-none select-none overflow-hidden ${className}`.trim()}
+      className={`ap-wave-ribbon ap-secondary-detail pointer-events-none select-none overflow-hidden [mask-image:linear-gradient(90deg,transparent_0%,black_7%,black_93%,transparent_100%)] ${className}`.trim()}
     >
       <svg
         viewBox="0 0 960 128"
@@ -41,53 +51,73 @@ export function PulseWaveRibbon({ className = '' }: { className?: string }) {
       >
         <defs>
           <linearGradient id={clarityGradId} x1="0" y1="0" x2="960" y2="0" gradientUnits="userSpaceOnUse">
-            <stop offset="0%" stopColor="#202A44" stopOpacity="0.12" />
-            <stop offset="32%" stopColor="#6258B5" stopOpacity="0.46" />
-            <stop offset="68%" stopColor="#A8A4E8" stopOpacity="0.5" />
-            <stop offset="100%" stopColor="#6258B5" stopOpacity="0.12" />
+            <stop offset="0%" stopColor="#3B5BFF" stopOpacity="0.16" />
+            <stop offset="32%" stopColor="#6258B5" stopOpacity="0.48" />
+            <stop offset="68%" stopColor="#A8A4E8" stopOpacity="0.54" />
+            <stop offset="100%" stopColor="#3B5BFF" stopOpacity="0.16" />
           </linearGradient>
           <linearGradient id={navyGradId} x1="0" y1="0" x2="960" y2="0" gradientUnits="userSpaceOnUse">
-            <stop offset="0%" stopColor="#202A44" stopOpacity="0.06" />
-            <stop offset="38%" stopColor="#202A44" stopOpacity="0.26" />
-            <stop offset="65%" stopColor="#6258B5" stopOpacity="0.22" />
-            <stop offset="100%" stopColor="#202A44" stopOpacity="0.05" />
+            <stop offset="0%" stopColor="#202A44" stopOpacity="0.08" />
+            <stop offset="38%" stopColor="#6258B5" stopOpacity="0.34" />
+            <stop offset="68%" stopColor="#C084FC" stopOpacity="0.28" />
+            <stop offset="100%" stopColor="#202A44" stopOpacity="0.08" />
           </linearGradient>
+          <linearGradient id={energyGradId} x1="0" y1="0" x2="960" y2="0" gradientUnits="userSpaceOnUse">
+            <stop offset="0%" stopColor="#3B5BFF" />
+            <stop offset="50%" stopColor="#A8A4E8" />
+            <stop offset="100%" stopColor="#E879F9" />
+          </linearGradient>
+          <filter id={glowFilterId} x="-15%" y="-60%" width="130%" height="220%">
+            <feGaussianBlur stdDeviation="3.2" result="blur" />
+            <feMerge>
+              <feMergeNode in="blur" />
+              <feMergeNode in="SourceGraphic" />
+            </feMerge>
+          </filter>
         </defs>
 
-        {/* Subtle scattered ambient pulse nodes */}
-        <g opacity="0.58">
-          <circle cx="152" cy="36" r="2.2" fill="#6258B5" />
-          <circle cx="246" cy="24" r="3" fill="#A8A4E8" />
-          <circle cx="318" cy="18" r="2" fill="#202A44" opacity="0.42" />
-          <circle cx="428" cy="34" r="2.6" fill="#6258B5" />
-          <circle cx="520" cy="22" r="2.2" fill="#202A44" opacity="0.38" />
-          <circle cx="614" cy="29" r="3" fill="#A8A4E8" />
-          <circle cx="712" cy="40" r="2.4" fill="#6258B5" />
-          <circle cx="804" cy="28" r="2" fill="#A8A4E8" />
-          <circle cx="282" cy="108" r="2.2" fill="#6258B5" />
-          <circle cx="478" cy="112" r="2.5" fill="#202A44" opacity="0.3" />
-          <circle cx="668" cy="106" r="2.2" fill="#A8A4E8" />
+        {/* Animated bokeh pulse particles */}
+        <g>
+          <circle className="ap-node-float-1" cx="152" cy="36" r="2.4" fill="#6258B5" />
+          <circle className="ap-node-float-2" cx="246" cy="24" r="3.2" fill="#A8A4E8" />
+          <circle className="ap-node-float-3" cx="318" cy="20" r="2.1" fill="#3B5BFF" opacity="0.65" />
+          <circle className="ap-node-float-2" cx="428" cy="32" r="2.8" fill="#E879F9" opacity="0.72" />
+          <circle className="ap-node-float-1" cx="520" cy="22" r="2.4" fill="#A8A4E8" />
+          <circle className="ap-node-float-3" cx="614" cy="29" r="3.2" fill="#6258B5" />
+          <circle className="ap-node-float-1" cx="712" cy="38" r="2.6" fill="#3B5BFF" opacity="0.72" />
+          <circle className="ap-node-float-2" cx="804" cy="26" r="2.2" fill="#E879F9" opacity="0.65" />
         </g>
 
-        {/* Back indigo-periwinkle harmonic ribbon */}
-        <path
-          d="M0 78 C 85 78, 128 54, 198 62 C 266 70, 310 22, 378 24 C 446 26, 476 88, 536 86 C 594 84, 622 40, 684 42 C 748 44, 784 82, 848 76 C 892 72, 924 68, 960 72 L960 116 L0 116 Z"
-          fill={`url(#${clarityGradId})`}
-        />
+        {/* Back harmonic ribbon gliding smoothly left */}
+        <g className="ap-wave-flow-slow">
+          <path d={backWavePath} fill={`url(#${clarityGradId})`} />
+          <path d={backWavePath} transform="translate(960 0)" fill={`url(#${clarityGradId})`} />
+        </g>
 
-        {/* Mid intelligence navy ribbon */}
-        <path
-          d="M0 84 C 92 82, 150 66, 224 74 C 292 82, 326 42, 392 44 C 454 46, 488 94, 548 92 C 606 90, 640 52, 698 54 C 756 56, 792 90, 858 84 C 900 80, 932 76, 960 78 L960 116 L0 116 Z"
-          fill={`url(#${navyGradId})`}
-        />
+        {/* Mid harmonic ribbon gliding counter-phase right */}
+        <g className="ap-wave-flow-mid">
+          <path d={midWavePath} fill={`url(#${navyGradId})`} />
+          <path d={midWavePath} transform="translate(960 0)" fill={`url(#${navyGradId})`} />
+        </g>
 
-        {/* Crisp foreground pulse crest */}
+        {/* Crisp baseline crest */}
         <path
-          d="M0 82 C 92 80, 150 64, 224 72 C 292 80, 326 40, 392 42 C 454 44, 488 92, 548 90 C 606 88, 640 50, 698 52 C 756 54, 792 88, 858 82 C 900 78, 932 74, 960 76"
+          d={crestLinePath}
           stroke="var(--ap-primary)"
-          strokeWidth="2.5"
+          strokeWidth="2"
           strokeLinecap="round"
-          opacity="0.72"
+          opacity="0.48"
+        />
+
+        {/* Traveling luminous energy pulse beam */}
+        <path
+          d={crestLinePath}
+          className="ap-wave-energy-pulse"
+          stroke={`url(#${energyGradId})`}
+          strokeWidth="3"
+          strokeLinecap="round"
+          strokeDasharray="170 820"
+          filter={`url(#${glowFilterId})`}
         />
       </svg>
     </div>

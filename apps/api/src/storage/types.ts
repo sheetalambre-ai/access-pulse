@@ -1,5 +1,7 @@
 import type {
   AccessPulseCheckIn,
+  AssistanceRequest,
+  AssistanceRequestStatus,
   Audit,
   Entrance,
   Finding,
@@ -7,6 +9,13 @@ import type {
   Place,
   RemediationCase,
 } from '@accesspulse/shared';
+
+export interface AssistanceRequestFilter {
+  placeId?: string;
+  requesterUid?: string;
+  shareWithCommunity?: boolean;
+  status?: AssistanceRequestStatus;
+}
 
 export interface StoredUserAccount {
   uid: string;
@@ -58,6 +67,12 @@ export interface DataRepository {
   getRemediation(remediationId: string): Promise<RemediationCase | null>;
   upsertRemediation(rem: RemediationCase): Promise<RemediationCase>;
   listRemediationsByAudit(beforeAuditId: string): Promise<RemediationCase[]>;
+
+  // Accessibility Assistance Requests
+  createAssistanceRequest(req: AssistanceRequest): Promise<AssistanceRequest>;
+  getAssistanceRequest(requestId: string): Promise<AssistanceRequest | null>;
+  upsertAssistanceRequest(req: AssistanceRequest): Promise<AssistanceRequest>;
+  listAssistanceRequests(filter?: AssistanceRequestFilter): Promise<AssistanceRequest[]>;
 }
 
 export interface MediaStorage {

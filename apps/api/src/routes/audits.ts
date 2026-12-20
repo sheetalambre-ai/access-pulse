@@ -389,7 +389,12 @@ export const auditsRoutes =
       };
 
       const saved = await storage.repo.upsertFinding(updated);
-      return { finding: saved };
+      return {
+        finding: {
+          ...saved,
+          frameUrl: storage.media.getPublicUrl(saved.framePath),
+        },
+      };
     });
 
     app.post<{ Params: { id: string } }>('/api/audits/:id/publish', async (req, reply) => {
