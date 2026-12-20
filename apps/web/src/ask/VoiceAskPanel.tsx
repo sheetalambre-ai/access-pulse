@@ -260,10 +260,10 @@ export function VoiceAskPanel({
 
   const orbSurfaceClass =
     session.state === 'listening'
-      ? 'bg-[var(--ap-not-usable-border)] text-white shadow-lg ring-4 ring-[var(--ap-not-usable-border)]/25'
+      ? 'ap-luminous-orb ap-luminous-orb-listening'
       : session.state === 'speaking'
-        ? 'bg-[var(--ap-usable-border)] text-white shadow-lg ring-4 ring-[var(--ap-usable-border)]/25'
-        : 'bg-[var(--ap-primary)] text-[var(--ap-primary-fg)] shadow-[var(--ap-shadow-md)] ring-4 ring-[var(--ap-primary)]/15 hover:bg-[var(--ap-primary-hover)]';
+        ? 'ap-luminous-orb ap-luminous-orb-speaking'
+        : 'ap-luminous-orb hover:brightness-110';
 
   const inputId = placeId ? `ask-input-${placeId}` : 'ask-input-home';
 
@@ -513,12 +513,12 @@ export function VoiceAskPanel({
           value={typedQuery}
           onChange={(e) => setTypedQuery(e.target.value)}
           placeholder={copy.typePlaceholder}
-          className="min-h-[48px] min-w-[120px] flex-1 bg-transparent text-base text-[var(--ap-text)] placeholder:text-[var(--ap-text-muted)] focus:outline-none"
+          className="min-h-[48px] min-w-0 flex-1 bg-transparent pr-1.5 text-sm text-[var(--ap-text)] placeholder:text-[var(--ap-text-muted)] focus:outline-none sm:text-base"
         />
         <button
           type="submit"
           disabled={!typedQuery.trim() || session.state === 'connecting'}
-          className="inline-flex min-h-[48px] min-w-[56px] shrink-0 items-center justify-center gap-1.5 rounded-full bg-[var(--ap-primary)] px-4 text-sm font-bold text-[var(--ap-primary-fg)] transition-colors hover:bg-[var(--ap-primary-hover)] disabled:opacity-40"
+          className="inline-flex min-h-[48px] min-w-[56px] shrink-0 items-center justify-center gap-1.5 rounded-full bg-[var(--ap-primary)] px-4 text-sm font-bold text-[var(--ap-primary-fg)] transition-colors hover:bg-[var(--ap-primary-hover)] disabled:bg-[var(--ap-surface-muted)] disabled:text-[var(--ap-text-muted)] disabled:opacity-100"
         >
           <span>{copy.askSubmitBtn}</span>
           <ArrowUp className="h-4 w-4" aria-hidden="true" />

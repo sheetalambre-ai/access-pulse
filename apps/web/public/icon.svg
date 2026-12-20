@@ -1,5 +1,22 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64">
-  <rect width="64" height="64" rx="14" fill="#0F172A"/>
-  <path d="M12 36h10l6-14 8 24 6-10h10" fill="none" stroke="#34D399" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/>
-  <circle cx="32" cy="18" r="4" fill="#F8FAFC"/>
+  <defs>
+    <radialGradient id="orb-bg" cx="35%" cy="25%" r="75%">
+      <stop offset="0%" stop-color="#3B4888"/>
+      <stop offset="52%" stop-color="#202A44"/>
+      <stop offset="100%" stop-color="#101627"/>
+    </radialGradient>
+    <linearGradient id="orb-ribbon" x1="0%" y1="75%" x2="100%" y2="25%">
+      <stop offset="0%" stop-color="#3B5BFF"/>
+      <stop offset="48%" stop-color="#6258B5"/>
+      <stop offset="100%" stop-color="#CF54E8"/>
+    </linearGradient>
+    <linearGradient id="orb-rim" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#A8A4E8" stop-opacity="0.9"/>
+      <stop offset="50%" stop-color="#6258B5" stop-opacity="0.4"/>
+      <stop offset="100%" stop-color="#E9EAF4" stop-opacity="0.8"/>
+    </linearGradient>
+  </defs>
+  <circle cx="32" cy="32" r="29" fill="url(#orb-bg)" stroke="url(#orb-rim)" stroke-width="2.5"/>
+  <path d="M8 38 C 18 38, 24 22, 34 30 C 44 38, 48 24, 56 26" fill="none" stroke="url(#orb-ribbon)" stroke-width="6" stroke-linecap="round" opacity="0.85"/>
+  <path d="M12 36h10l6-14 8 24 6-10h10" fill="none" stroke="#FFFFFF" stroke-width="4.2" stroke-linecap="round" stroke-linejoin="round"/>
 </svg>

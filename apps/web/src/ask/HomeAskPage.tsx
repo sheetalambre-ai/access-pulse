@@ -94,7 +94,7 @@ export function HomeAskPage() {
           <div className="flex flex-wrap items-center justify-center gap-2">
             <p className="ap-secondary-detail inline-flex items-center gap-1.5 rounded-full border border-[var(--ap-primary)]/20 bg-[var(--ap-primary-soft)] px-3.5 py-1 text-xs font-bold tracking-wide text-[var(--ap-primary)]">
               <Sparkles className="h-3.5 w-3.5" aria-hidden="true" />
-              <span>AI Accessibility Companion</span>
+              <span>Accessibility Intelligence</span>
             </p>
             <button
               type="button"

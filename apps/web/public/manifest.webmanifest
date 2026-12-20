@@ -1,11 +1,11 @@
 {
   "name": "AccessPulse",
   "short_name": "AccessPulse",
-  "description": "Voice-first, evidence-backed accessibility guide for the last 100 metres.",
+  "description": "Accessibility intelligence. Backed by evidence.",
   "start_url": "/",
   "display": "standalone",
-  "background_color": "#F8FAFC",
-  "theme_color": "#0F172A",
+  "background_color": "#F7F8FC",
+  "theme_color": "#202A44",
   "icons": [
     {
       "src": "/icon.svg",

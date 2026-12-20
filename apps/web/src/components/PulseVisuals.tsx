@@ -19,14 +19,14 @@ const TONE_TEXT: Record<MetricRingTone, string> = {
 };
 
 /**
- * Signature 3-layer charcoal-to-mint-teal AccessPulse acoustic waveform.
+ * Signature 3-layer navy-to-indigo-to-periwinkle AccessPulse acoustic waveform.
  * Strictly decorative (`aria-hidden="true"`), automatically hidden in High-Contrast
  * and Simplified modes, and kept still under Reduced Motion.
  */
 export function PulseWaveRibbon({ className = '' }: { className?: string }) {
   const uid = useId().replace(/:/g, '');
-  const tealGradId = `ap-wave-teal-${uid}`;
-  const charcoalGradId = `ap-wave-charcoal-${uid}`;
+  const clarityGradId = `ap-wave-clarity-${uid}`;
+  const navyGradId = `ap-wave-navy-${uid}`;
 
   return (
     <div
@@ -40,45 +40,45 @@ export function PulseWaveRibbon({ className = '' }: { className?: string }) {
         className="block h-full w-full"
       >
         <defs>
-          <linearGradient id={tealGradId} x1="0" y1="0" x2="960" y2="0" gradientUnits="userSpaceOnUse">
-            <stop offset="0%" stopColor="#0c6b63" stopOpacity="0.16" />
-            <stop offset="32%" stopColor="#14b8a6" stopOpacity="0.52" />
-            <stop offset="68%" stopColor="#2dd4bf" stopOpacity="0.46" />
-            <stop offset="100%" stopColor="#0c6b63" stopOpacity="0.14" />
+          <linearGradient id={clarityGradId} x1="0" y1="0" x2="960" y2="0" gradientUnits="userSpaceOnUse">
+            <stop offset="0%" stopColor="#202A44" stopOpacity="0.12" />
+            <stop offset="32%" stopColor="#6258B5" stopOpacity="0.46" />
+            <stop offset="68%" stopColor="#A8A4E8" stopOpacity="0.5" />
+            <stop offset="100%" stopColor="#6258B5" stopOpacity="0.12" />
           </linearGradient>
-          <linearGradient id={charcoalGradId} x1="0" y1="0" x2="960" y2="0" gradientUnits="userSpaceOnUse">
-            <stop offset="0%" stopColor="#11181c" stopOpacity="0.06" />
-            <stop offset="38%" stopColor="#11181c" stopOpacity="0.28" />
-            <stop offset="65%" stopColor="#1e293b" stopOpacity="0.24" />
-            <stop offset="100%" stopColor="#11181c" stopOpacity="0.05" />
+          <linearGradient id={navyGradId} x1="0" y1="0" x2="960" y2="0" gradientUnits="userSpaceOnUse">
+            <stop offset="0%" stopColor="#202A44" stopOpacity="0.06" />
+            <stop offset="38%" stopColor="#202A44" stopOpacity="0.26" />
+            <stop offset="65%" stopColor="#6258B5" stopOpacity="0.22" />
+            <stop offset="100%" stopColor="#202A44" stopOpacity="0.05" />
           </linearGradient>
         </defs>
 
         {/* Subtle scattered ambient pulse nodes */}
-        <g opacity="0.55">
-          <circle cx="152" cy="36" r="2.2" fill="#14b8a6" />
-          <circle cx="246" cy="24" r="3" fill="#2dd4bf" />
-          <circle cx="318" cy="18" r="2" fill="#11181c" opacity="0.45" />
-          <circle cx="428" cy="34" r="2.6" fill="#14b8a6" />
-          <circle cx="520" cy="22" r="2.2" fill="#11181c" opacity="0.4" />
-          <circle cx="614" cy="29" r="3" fill="#2dd4bf" />
-          <circle cx="712" cy="40" r="2.4" fill="#0c6b63" />
-          <circle cx="804" cy="28" r="2" fill="#14b8a6" />
-          <circle cx="282" cy="108" r="2.2" fill="#14b8a6" />
-          <circle cx="478" cy="112" r="2.5" fill="#11181c" opacity="0.32" />
-          <circle cx="668" cy="106" r="2.2" fill="#2dd4bf" />
+        <g opacity="0.58">
+          <circle cx="152" cy="36" r="2.2" fill="#6258B5" />
+          <circle cx="246" cy="24" r="3" fill="#A8A4E8" />
+          <circle cx="318" cy="18" r="2" fill="#202A44" opacity="0.42" />
+          <circle cx="428" cy="34" r="2.6" fill="#6258B5" />
+          <circle cx="520" cy="22" r="2.2" fill="#202A44" opacity="0.38" />
+          <circle cx="614" cy="29" r="3" fill="#A8A4E8" />
+          <circle cx="712" cy="40" r="2.4" fill="#6258B5" />
+          <circle cx="804" cy="28" r="2" fill="#A8A4E8" />
+          <circle cx="282" cy="108" r="2.2" fill="#6258B5" />
+          <circle cx="478" cy="112" r="2.5" fill="#202A44" opacity="0.3" />
+          <circle cx="668" cy="106" r="2.2" fill="#A8A4E8" />
         </g>
 
-        {/* Back mint-teal harmonic ribbon */}
+        {/* Back indigo-periwinkle harmonic ribbon */}
         <path
           d="M0 78 C 85 78, 128 54, 198 62 C 266 70, 310 22, 378 24 C 446 26, 476 88, 536 86 C 594 84, 622 40, 684 42 C 748 44, 784 82, 848 76 C 892 72, 924 68, 960 72 L960 116 L0 116 Z"
-          fill={`url(#${tealGradId})`}
+          fill={`url(#${clarityGradId})`}
         />
 
-        {/* Mid architectural charcoal ribbon */}
+        {/* Mid intelligence navy ribbon */}
         <path
           d="M0 84 C 92 82, 150 66, 224 74 C 292 82, 326 42, 392 44 C 454 46, 488 94, 548 92 C 606 90, 640 52, 698 54 C 756 56, 792 90, 858 84 C 900 80, 932 76, 960 78 L960 116 L0 116 Z"
-          fill={`url(#${charcoalGradId})`}
+          fill={`url(#${navyGradId})`}
         />
 
         {/* Crisp foreground pulse crest */}

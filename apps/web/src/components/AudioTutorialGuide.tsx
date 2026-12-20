@@ -134,11 +134,11 @@ const TUTORIAL_COPY: Record<LanguageCode, TutorialLocale> = {
         summary:
           'No long forms. Speak naturally like you are asking a helpful friend, type a quick gate question, or snap a photo of an obstacle.',
         bullets: [
-          'Tap the large teal microphone orb to speak and hear instant spoken replies.',
+          'Tap the large luminous microphone orb to speak and hear instant spoken replies.',
           'Use Camera Assist to snap a doorway, kerb, or ramp and get immediate guidance.',
         ],
         spokenScript:
-          'Step two. Ask by voice, text, or camera. Tap the teal microphone orb to speak your question naturally, or type it in the box. If you are standing at a gate, tap Camera Assist to take a photo of a ramp, step, or doorway for instant guidance.',
+          'Step two. Ask by voice, text, or camera. Tap the glowing microphone orb to speak your question naturally, or type it in the box. If you are standing at a gate, tap Camera Assist to take a photo of a ramp, step, or doorway for instant guidance.',
         ctaLabel: 'Try Ask now',
         ctaTo: '/',
       },
@@ -228,7 +228,7 @@ const TUTORIAL_COPY: Record<LanguageCode, TutorialLocale> = {
         summary:
           'कोई लंबा फॉर्म नहीं। बस आवाज़ से पूछें, टाइप करें या सामने दिख रही बाधा की फ़ोटो लें।',
         bullets: [
-          'बड़े टील माइक बटन को दबाएं और तुरंत बोली हुई जानकारी सुनें।',
+          'बड़े माइक बटन को दबाएं और तुरंत बोली हुई जानकारी सुनें।',
           'गेट या रैंप पर खड़े होकर कैमरा असिस्ट से तुरंत सलाह पाएं।',
         ],
         spokenScript:
@@ -322,7 +322,7 @@ const TUTORIAL_COPY: Record<LanguageCode, TutorialLocale> = {
         summary:
           'मोठे फॉर्म भरण्याची गरज नाही. थेट बोलून विचारा, टाईप करा किंवा अडथळ्याचा फोटो काढा.',
         bullets: [
-          'मोठ्या टील माइक बटणावर दाबा आणि लगेच आवाजात उत्तर ऐका.',
+          'मोठ्या माइक बटणावर दाबा आणि लगेच आवाजात उत्तर ऐका.',
           'कॅमेरा असिस्टने गेट किंवा रॅम्पचा फोटो काढून तत्काळ मार्गदर्शन घ्या.',
         ],
         spokenScript:
@@ -443,8 +443,7 @@ function StepIllustration({
           <span className="relative flex h-14 w-14 shrink-0 items-center justify-center rounded-full text-white shadow-md">
             <span className="ap-pulse-halo absolute -inset-1 rounded-full bg-[var(--ap-primary)]/30" />
             <span
-              className="relative flex h-14 w-14 items-center justify-center rounded-full"
-              style={{ background: 'var(--ap-accent-gradient)' }}
+              className="ap-luminous-orb relative flex h-14 w-14 items-center justify-center rounded-full"
             >
               <Mic className="h-6 w-6" />
             </span>
@@ -732,8 +731,7 @@ export function AudioTutorialGuide({
         <div className="flex items-start justify-between gap-3 border-b border-[var(--ap-border)] bg-[var(--ap-surface-muted)]/40 px-4 py-3.5 sm:px-6">
           <div className="flex min-w-0 items-center gap-3">
             <span
-              className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl text-white shadow-sm"
-              style={{ background: 'var(--ap-accent-gradient)' }}
+              className="ap-luminous-orb ap-luminous-orb-sm flex h-11 w-11 shrink-0 items-center justify-center rounded-full"
               aria-hidden="true"
             >
               <Headphones className="h-5 w-5" />

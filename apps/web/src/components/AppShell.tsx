@@ -83,8 +83,7 @@ function AppShellInner({ children }: { children: ReactNode }) {
             className="inline-flex min-h-[48px] shrink-0 items-center gap-1.5 rounded-xl pr-1 text-[var(--ap-text)] transition-opacity hover:opacity-90 sm:gap-2.5 sm:pr-2"
           >
             <span
-              style={{ background: 'var(--ap-accent-gradient)' }}
-              className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl text-white shadow-sm sm:h-9 sm:w-9"
+              className="ap-luminous-orb ap-luminous-orb-sm flex h-8 w-8 shrink-0 items-center justify-center rounded-full sm:h-9 sm:w-9"
               aria-hidden="true"
             >
               <Sparkles className="h-4 w-4 sm:h-4.5 sm:w-4.5" />
@@ -93,8 +92,8 @@ function AppShellInner({ children }: { children: ReactNode }) {
               <span className="text-sm font-extrabold tracking-tight sm:text-base">
                 {t('appName')}
               </span>
-              <span className="ap-secondary-detail mt-0.5 hidden text-[11px] font-medium text-[var(--ap-text-muted)] sm:block">
-                Last 100m Companion
+              <span className="ap-secondary-detail mt-0.5 hidden whitespace-nowrap text-[11px] font-medium text-[var(--ap-text-muted)] lg:block">
+                Accessibility intelligence. Backed by evidence.
               </span>
             </span>
           </Link>
