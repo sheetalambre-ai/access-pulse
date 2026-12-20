@@ -10,14 +10,18 @@ import {
   TrainFront,
   Accessibility,
   Sparkles,
+  Compass,
   Eye,
   ShieldCheck,
   AlertCircle,
+  ArrowDown,
+  Video,
 } from 'lucide-react';
 import type { Place } from '@accesspulse/shared';
 import { searchPlaces } from '../lib/api';
 import { useI18n } from '../lib/i18n';
 import { useAccessibility } from '../lib/accessibility-context';
+import { useTutorial } from '../lib/tutorial-context';
 import { useAnnouncer } from '../lib/live-region';
 import { StatusCard } from '../components/StatusCard';
 import { LoadingSkeleton } from '../components/LoadingSkeleton';
@@ -42,6 +46,7 @@ function categoryIcon(category?: string) {
 export function HomeAskPage() {
   const { language, t } = useI18n();
   const { prefs, setLowVisionMode } = useAccessibility();
+  const { startTour } = useTutorial();
   const { announce } = useAnnouncer();
   const copy = ASK_STRINGS[language];
 
@@ -75,11 +80,7 @@ export function HomeAskPage() {
       },
       query ? 180 : 0,
     );
-    const visiblePlaces = verifiedOnly
-    ? places.filter((p) => p.hasVerifiedAudit === true)
-    : places;
-
-  return () => window.clearTimeout(timer);
+    return () => window.clearTimeout(timer);
   }, [query, fetchPlaces]);
 
   const visiblePlaces = verifiedOnly
@@ -88,14 +89,29 @@ export function HomeAskPage() {
 
   return (
     <div className="space-y-7 pb-6 sm:space-y-8">
-      {/* Gemini-style Conversational Hero Stage */}
-      <section className="mx-auto max-w-3xl space-y-4 pt-0.5 sm:space-y-5 sm:pt-1">
+      {/* Gemini-style Conversational Hero Stage (Main Ask Page) */}
+      <section className="mx-auto max-w-3xl space-y-3.5 pt-0.5 sm:space-y-4 sm:pt-1 md:flex md:min-h-[calc(100dvh-9.5rem)] md:flex-col md:justify-center">
         <div className="ap-animate-fade-up space-y-2 text-center">
           <div className="flex flex-wrap items-center justify-center gap-2">
             <p className="ap-secondary-detail inline-flex items-center gap-1.5 rounded-full border border-[var(--ap-primary)]/20 bg-[var(--ap-primary-soft)] px-3.5 py-1 text-xs font-bold tracking-wide text-[var(--ap-primary)]">
               <Sparkles className="h-3.5 w-3.5" aria-hidden="true" />
               <span>Accessibility Intelligence</span>
             </p>
+            <button
+              type="button"
+              data-testid="hero-interactive-tour-btn"
+              onClick={startTour}
+              className="inline-flex min-h-[48px] items-center gap-1.5 rounded-full border border-[var(--ap-primary-border)] bg-[var(--ap-surface)] px-3.5 text-xs font-bold text-[var(--ap-primary)] shadow-[var(--ap-shadow-xs)] transition-colors hover:border-[var(--ap-primary)] hover:bg-[var(--ap-primary-soft)]"
+            >
+              <Compass className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+              <span>
+                {language === 'hi'
+                  ? 'इंटरैक्टिव टूर'
+                  : language === 'mr'
+                    ? 'इंटरअ‍ॅक्टिव्ह टूर'
+                    : 'Interactive Tour'}
+              </span>
+            </button>
             <button
               type="button"
               aria-pressed={prefs.lowVisionMode}
@@ -127,14 +143,70 @@ export function HomeAskPage() {
           <VoiceAskPanel />
         </div>
 
-        <PulseWaveRibbon className="mx-auto -mt-1 h-16 max-w-4xl opacity-90 sm:h-20" />
+        {/* Inline zero-overlap portal slot for the auto-visible Interactive Tour on all viewports */}
+        <div id="ap-auto-tour-slot" className="empty:hidden" />
+
+        <PulseWaveRibbon className="mx-auto -mt-1 h-12 max-w-4xl opacity-90 sm:h-14" />
+
+        {/* Subtle below-the-fold quick jumps so Ask owns the main viewport */}
+        <div
+          aria-label="Quick sections"
+          className="ap-secondary-detail flex flex-wrap items-center justify-center gap-2 pt-1"
+        >
+          <a
+            href="#checked-places"
+            className="inline-flex min-h-[48px] items-center gap-1.5 rounded-full border border-[var(--ap-border)] bg-[var(--ap-surface)]/85 px-4 text-xs font-semibold text-[var(--ap-text-secondary)] shadow-[var(--ap-shadow-xs)] transition-colors hover:border-[var(--ap-primary)] hover:text-[var(--ap-primary)]"
+          >
+            <ArrowDown className="h-3.5 w-3.5" aria-hidden="true" />
+            <span>
+              {language === 'hi'
+                ? 'जांची गई जगहें देखें'
+                : language === 'mr'
+                  ? 'तपासलेली ठिकाणे पहा'
+                  : 'Explore checked places'}
+            </span>
+          </a>
+          <a
+            href="#how-it-works"
+            className="inline-flex min-h-[48px] items-center gap-1.5 rounded-full border border-[var(--ap-border)] bg-[var(--ap-surface)]/85 px-4 text-xs font-semibold text-[var(--ap-text-secondary)] shadow-[var(--ap-shadow-xs)] transition-colors hover:border-[var(--ap-primary)] hover:text-[var(--ap-primary)]"
+          >
+            <Sparkles className="h-3.5 w-3.5" aria-hidden="true" />
+            <span>
+              {language === 'hi'
+                ? 'Access + Pulse क्या है?'
+                : language === 'mr'
+                  ? 'Access + Pulse म्हणजे काय?'
+                  : 'What is Access + Pulse?'}
+            </span>
+          </a>
+          <Link
+            to="/capture"
+            className="inline-flex min-h-[48px] items-center gap-1.5 rounded-full border border-[var(--ap-border)] bg-[var(--ap-surface)]/85 px-4 text-xs font-semibold text-[var(--ap-text-secondary)] shadow-[var(--ap-shadow-xs)] transition-colors hover:border-[var(--ap-primary)] hover:text-[var(--ap-primary)]"
+          >
+            <Video className="h-3.5 w-3.5" aria-hidden="true" />
+            <span>
+              {language === 'hi'
+                ? 'रास्ता रिकॉर्ड करें'
+                : language === 'mr'
+                  ? 'मार्ग रेकॉर्ड करा'
+                  : 'Record a route'}
+            </span>
+          </Link>
+        </div>
       </section>
 
       {/* First-time Friendly "What is Access + Pulse?" Explainer */}
-      <AccessPulseExplainer />
+      <div id="how-it-works" className="scroll-mt-24">
+        <AccessPulseExplainer />
+      </div>
 
       {/* Destination Explorer & Responsive Grid */}
-      <section aria-labelledby="recent-heading" data-testid="tour-places-grid" className="ap-animate-fade-up ap-stagger-3 space-y-5">
+      <section
+        id="checked-places"
+        aria-labelledby="recent-heading"
+        data-testid="tour-places-grid"
+        className="ap-animate-fade-up ap-stagger-3 scroll-mt-24 space-y-5"
+      >
         <div className="flex flex-col gap-3 border-t border-[var(--ap-border)] pt-5 lg:flex-row lg:items-center lg:justify-between">
           <div className="flex flex-wrap items-center gap-2.5">
             <h2
@@ -255,11 +327,7 @@ export function HomeAskPage() {
                   place.googleAccessibilityOptions.wheelchairAccessibleParking !== undefined ||
                   place.googleAccessibilityOptions.wheelchairAccessibleRestroom !== undefined ||
                   place.googleAccessibilityOptions.wheelchairAccessibleSeating !== undefined;
-                const visiblePlaces = verifiedOnly
-    ? places.filter((p) => p.hasVerifiedAudit === true)
-    : places;
-
-  return (
+                return (
                   <li
                     key={place.placeId}
                     className="ap-animate-fade-up h-full"

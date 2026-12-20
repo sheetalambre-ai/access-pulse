@@ -167,15 +167,33 @@ export function AccessPulseExplainer() {
           <ChevronDown className="h-4 w-4 shrink-0" aria-hidden="true" />
         </button>
 
-        <button
-          type="button"
-          onClick={() => openGuide(0)}
-          data-testid="home-audio-guide-btn"
-          className="inline-flex min-h-[48px] items-center gap-2 rounded-full bg-[var(--ap-primary)] px-4 text-sm font-bold text-[var(--ap-primary-fg)] shadow-xs transition-colors hover:bg-[var(--ap-primary-hover)]"
-        >
-          <Headphones className="h-4 w-4 shrink-0" aria-hidden="true" />
-          <span>{copy.audioCta}</span>
-        </button>
+        <div className="flex flex-wrap items-center gap-2">
+          <button
+            type="button"
+            onClick={startTour}
+            data-testid="collapsed-interactive-tour-btn"
+            className="inline-flex min-h-[48px] items-center gap-2 rounded-full border border-[var(--ap-primary-border)] bg-[var(--ap-surface)] px-4 text-sm font-bold text-[var(--ap-primary)] transition-colors hover:border-[var(--ap-primary)] hover:bg-[var(--ap-primary-soft)]"
+          >
+            <Compass className="h-4 w-4 shrink-0" aria-hidden="true" />
+            <span>
+              {language === 'hi'
+                ? 'टूर'
+                : language === 'mr'
+                  ? 'टूर'
+                  : 'Tour'}
+            </span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => openGuide(0)}
+            data-testid="home-audio-guide-btn"
+            className="inline-flex min-h-[48px] items-center gap-2 rounded-full bg-[var(--ap-primary)] px-4 text-sm font-bold text-[var(--ap-primary-fg)] shadow-xs transition-colors hover:bg-[var(--ap-primary-hover)]"
+          >
+            <Headphones className="h-4 w-4 shrink-0" aria-hidden="true" />
+            <span>{copy.audioCta}</span>
+          </button>
+        </div>
       </section>
     );
   }

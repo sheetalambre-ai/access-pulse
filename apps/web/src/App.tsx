@@ -44,6 +44,7 @@ export function App() {
                     <Suspense fallback={<LoadingSkeleton variant="place-list" label="Loading screen…" />}>
                       <Routes>
                         <Route path="/" element={<HomeAskPage />} />
+                        <Route path="/ask" element={<Navigate to="/" replace />} />
                         <Route path="/onboarding" element={<OnboardingPage />} />
                         <Route path="/places/:placeId" element={<PlaceDetailPage />} />
                         <Route path="/capture" element={<CapturePage />} />

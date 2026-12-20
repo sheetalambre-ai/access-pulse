@@ -10,18 +10,21 @@ import { speakWithFallback, stopSpeaking } from '../live';
 export interface InteractiveProductTourProps {
   open: boolean;
   onClose: () => void;
+  mode?: 'auto' | 'modal';
 }
 
 interface TourStepDef {
   id: string;
   selectors: string[];
+  shape?: 'circle' | 'rounded';
   copy: Record<LanguageCode, { title: string; body: string; spoken: string }>;
 }
 
 const TOUR_STEPS: TourStepDef[] = [
   {
     id: 'voice-orb',
-    selectors: ['[data-testid="tour-voice-orb"]'],
+    selectors: ['[data-testid="tour-voice-orb"] button', '[data-testid="tour-voice-orb"]'],
+    shape: 'circle',
     copy: {
       en: {
         title: 'Voice Companion Orb',
@@ -232,10 +235,15 @@ interface SpotlightRect {
   height: number;
 }
 
-export function InteractiveProductTour({ open, onClose }: InteractiveProductTourProps) {
+export function InteractiveProductTour({
+  open,
+  onClose,
+  mode = 'modal',
+}: InteractiveProductTourProps) {
   const { language } = useI18n();
   const { speechRate, effectiveReducedMotion } = useAccessibility();
   const { announce } = useAnnouncer();
+  const isAuto = mode === 'auto';
 
   const titleId = useId();
   const descId = useId();
@@ -246,11 +254,28 @@ export function InteractiveProductTour({ open, onClose }: InteractiveProductTour
   const [stepIndex, setStepIndex] = useState(0);
   const [rect, setRect] = useState<SpotlightRect | null>(null);
   const [isSpeaking, setIsSpeaking] = useState(false);
+  const [autoSlot, setAutoSlot] = useState<HTMLElement | null>(null);
 
   const ui = UI_LABELS[language];
 
   const currentStep = activeSteps[stepIndex] ?? activeSteps[0];
+  const isCircle = currentStep?.shape === 'circle';
   const stepCopy = useMemo(() => currentStep?.copy[language], [currentStep, language]);
+
+  // Resolve inline zero-overlap portal slot on all breakpoints
+  useEffect(() => {
+    if (typeof document === 'undefined') return;
+    const syncSlot = () => {
+      setAutoSlot(document.getElementById('ap-auto-tour-slot'));
+    };
+    syncSlot();
+    const retryTimer = window.setTimeout(syncSlot, 180);
+    const retryTimer2 = window.setTimeout(syncSlot, 450);
+    return () => {
+      window.clearTimeout(retryTimer);
+      window.clearTimeout(retryTimer2);
+    };
+  }, [open, mode]);
 
   const measureTarget = useCallback(() => {
     if (!open || !currentStep) {
@@ -263,38 +288,50 @@ export function InteractiveProductTour({ open, onClose }: InteractiveProductTour
       return;
     }
     const r = el.getBoundingClientRect();
-    const pad = 6;
+    // In non-blocking auto mode, only show spotlight ring when target is cleanly inside the viewport below the header
+    if (isAuto && (r.top < 68 || r.bottom > window.innerHeight - 16)) {
+      setRect(null);
+      return;
+    }
+    const pad = currentStep.shape === 'circle' ? 5 : 6;
     setRect({
       top: Math.max(4, r.top - pad),
       left: Math.max(4, r.left - pad),
       width: Math.min(window.innerWidth - 8, r.width + pad * 2),
       height: Math.min(window.innerHeight - 8, r.height + pad * 2),
     });
-  }, [currentStep, open]);
+  }, [currentStep, isAuto, open]);
 
-  // Capture visible steps & previous focus on open
+  // Capture visible steps (and focus only in explicit modal mode)
   useEffect(() => {
     if (!open) return;
-    previousFocusRef.current =
-      document.activeElement instanceof HTMLElement ? document.activeElement : null;
     const available = TOUR_STEPS.filter((s) => findVisibleTarget(s.selectors) !== null);
     setActiveSteps(available.length > 0 ? available : TOUR_STEPS);
     setStepIndex(0);
     setIsSpeaking(false);
 
+    if (isAuto) {
+      return () => {
+        stopSpeaking();
+      };
+    }
+
+    previousFocusRef.current =
+      document.activeElement instanceof HTMLElement ? document.activeElement : null;
     const t = window.setTimeout(() => closeBtnRef.current?.focus(), 0);
     return () => {
       window.clearTimeout(t);
       stopSpeaking();
       previousFocusRef.current?.focus();
     };
-  }, [open]);
+  }, [isAuto, open]);
 
-  // Scroll target into view and track spotlight coordinates
+  // Scroll target into view (skip step 0 scroll in auto mode to avoid layout jump on arrival)
   useLayoutEffect(() => {
     if (!open || !currentStep) return;
+    const shouldScroll = !isAuto || stepIndex > 0;
     const el = findVisibleTarget(currentStep.selectors);
-    if (el) {
+    if (el && shouldScroll) {
       el.scrollIntoView({
         behavior: effectiveReducedMotion ? 'auto' : 'smooth',
         block: 'center',
@@ -310,7 +347,7 @@ export function InteractiveProductTour({ open, onClose }: InteractiveProductTour
       window.removeEventListener('resize', measureTarget);
       window.removeEventListener('scroll', measureTarget, true);
     };
-  }, [currentStep, effectiveReducedMotion, measureTarget, open]);
+  }, [currentStep, effectiveReducedMotion, isAuto, measureTarget, open, stepIndex]);
 
   const handleClose = useCallback(() => {
     stopSpeaking();
@@ -370,7 +407,235 @@ export function InteractiveProductTour({ open, onClose }: InteractiveProductTour
 
   if (!open || !currentStep || !stepCopy || typeof document === 'undefined') return null;
 
-  // Compute safe popover vertical placement so it never covers the highlighted element if space exists
+  const cardContent = (
+    <>
+      <div className="flex items-start justify-between gap-2">
+        <div className="space-y-1">
+          <p
+            data-testid="tour-step-counter"
+            className="inline-flex items-center gap-1.5 text-xs font-extrabold uppercase tracking-wider text-[var(--ap-primary)]"
+          >
+            <Compass className="h-3.5 w-3.5" aria-hidden="true" />
+            <span>{ui.stepOf(stepIndex + 1, activeSteps.length)}</span>
+          </p>
+          <h2 id={titleId} className="text-lg font-extrabold leading-snug text-[var(--ap-text)]">
+            {stepCopy.title}
+          </h2>
+        </div>
+
+        <button
+          ref={closeBtnRef}
+          type="button"
+          onClick={handleClose}
+          aria-label={ui.skip}
+          data-testid="tour-close-btn"
+          className="inline-flex h-12 w-12 shrink-0 items-center justify-center rounded-full border border-[var(--ap-border-strong)] bg-[var(--ap-surface)] text-[var(--ap-text)] hover:border-[var(--ap-primary)]"
+        >
+          <X className="h-5 w-5" aria-hidden="true" />
+        </button>
+      </div>
+
+      <p id={descId} className="mt-2 text-sm leading-relaxed text-[var(--ap-text-muted)]">
+        {stepCopy.body}
+      </p>
+
+      <div className="mt-4 flex flex-wrap items-center justify-between gap-2">
+        <button
+          type="button"
+          data-testid="tour-listen-btn"
+          onClick={handleListen}
+          aria-pressed={isSpeaking}
+          className="inline-flex min-h-[48px] items-center gap-1.5 rounded-full border border-[var(--ap-primary-border)] bg-[var(--ap-primary-soft)] px-4 text-sm font-bold text-[var(--ap-primary)] hover:bg-[var(--ap-primary)] hover:text-[var(--ap-primary-fg)]"
+        >
+          {isSpeaking ? (
+            <>
+              <Square className="h-3.5 w-3.5 fill-current" aria-hidden="true" />
+              <span>{ui.stop}</span>
+            </>
+          ) : (
+            <>
+              <Volume2 className="h-4 w-4" aria-hidden="true" />
+              <span>{ui.listen}</span>
+            </>
+          )}
+        </button>
+
+        <div className="flex items-center gap-2">
+          <button
+            type="button"
+            data-testid="tour-prev-btn"
+            onClick={() => handleGo(stepIndex - 1)}
+            disabled={stepIndex === 0}
+            className="inline-flex min-h-[48px] min-w-[48px] items-center justify-center gap-1 rounded-full border border-[var(--ap-border-strong)] bg-[var(--ap-surface)] px-3.5 text-sm font-bold text-[var(--ap-text)] disabled:opacity-40"
+          >
+            <ArrowLeft className="h-4 w-4" aria-hidden="true" />
+            <span>{ui.back}</span>
+          </button>
+
+          {stepIndex < activeSteps.length - 1 ? (
+            <button
+              type="button"
+              data-testid="tour-next-btn"
+              onClick={() => handleGo(stepIndex + 1)}
+              className="inline-flex min-h-[48px] min-w-[48px] items-center justify-center gap-1 rounded-full bg-[var(--ap-primary)] px-4 text-sm font-bold text-[var(--ap-primary-fg)] hover:bg-[var(--ap-primary-hover)]"
+            >
+              <span>{ui.next}</span>
+              <ArrowRight className="h-4 w-4" aria-hidden="true" />
+            </button>
+          ) : (
+            <button
+              type="button"
+              data-testid="tour-finish-btn"
+              onClick={handleClose}
+              className="inline-flex min-h-[48px] min-w-[48px] items-center justify-center gap-1 rounded-full bg-[var(--ap-primary)] px-4 text-sm font-bold text-[var(--ap-primary-fg)] hover:bg-[var(--ap-primary-hover)]"
+            >
+              <CheckCircle2 className="h-4 w-4" aria-hidden="true" />
+              <span>{ui.finish}</span>
+            </button>
+          )}
+        </div>
+      </div>
+    </>
+  );
+
+  // Non-blocking first-visit mode: sleek inline horizontal dock on all viewports (zero overlap)
+  if (isAuto) {
+    // Wait for the inline Ask slot to mount rather than flashing a floating overlay over controls
+    if (!autoSlot) return null;
+
+    const autoRing = rect ? (
+      <div
+        aria-hidden="true"
+        data-testid="tour-auto-spotlight"
+        style={{
+          top: rect.top,
+          left: rect.left,
+          width: rect.width,
+          height: rect.height,
+        }}
+        className={`pointer-events-none fixed z-20 border-[3px] border-[var(--ap-primary)] ring-4 ring-[var(--ap-primary)]/20 transition-all duration-200 ${
+          isCircle ? 'rounded-full' : 'rounded-2xl'
+        }`}
+      />
+    ) : null;
+
+    const autoCard = (
+      <aside
+        role="region"
+        aria-labelledby={titleId}
+        aria-describedby={descId}
+        data-testid="interactive-tour-auto-card"
+        onKeyDown={handleKeyDown}
+        className="ap-glass ap-animate-fade-up relative mx-auto flex w-full flex-col gap-3 rounded-[var(--ap-radius)] border-2 border-[var(--ap-primary)]/80 px-4 py-3.5 pr-16 text-left text-[var(--ap-text)] shadow-[var(--ap-shadow-md)] sm:flex-row sm:items-center sm:justify-between sm:gap-4 sm:px-5 sm:pr-5"
+      >
+        <div className="min-w-0 flex-1 space-y-0.5">
+          <p
+            data-testid="tour-step-counter"
+            className="inline-flex items-center gap-1.5 text-[11px] font-extrabold uppercase tracking-wider text-[var(--ap-primary)]"
+          >
+            <Compass className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+            <span>{ui.stepOf(stepIndex + 1, activeSteps.length)}</span>
+          </p>
+          <h2 id={titleId} className="text-base font-extrabold leading-snug text-[var(--ap-text)]">
+            {stepCopy.title}
+          </h2>
+          <p id={descId} className="text-xs leading-relaxed text-[var(--ap-text-muted)] sm:text-sm">
+            {stepCopy.body}
+          </p>
+        </div>
+
+        <div className="flex shrink-0 flex-wrap items-center gap-2 sm:flex-nowrap">
+          <button
+            type="button"
+            data-testid="tour-listen-btn"
+            onClick={handleListen}
+            aria-pressed={isSpeaking}
+            className="inline-flex min-h-[48px] min-w-[48px] items-center justify-center gap-1.5 rounded-full border border-[var(--ap-primary-border)] bg-[var(--ap-primary-soft)] px-3.5 text-sm font-bold text-[var(--ap-primary)] hover:bg-[var(--ap-primary)] hover:text-[var(--ap-primary-fg)]"
+          >
+            {isSpeaking ? (
+              <>
+                <Square className="h-3.5 w-3.5 fill-current" aria-hidden="true" />
+                <span>{ui.stop}</span>
+              </>
+            ) : (
+              <>
+                <Volume2 className="h-4 w-4" aria-hidden="true" />
+                <span>{ui.listen}</span>
+              </>
+            )}
+          </button>
+
+          <button
+            type="button"
+            data-testid="tour-prev-btn"
+            onClick={() => handleGo(stepIndex - 1)}
+            disabled={stepIndex === 0}
+            aria-label={ui.back}
+            className="inline-flex min-h-[48px] min-w-[48px] items-center justify-center gap-1 rounded-full border border-[var(--ap-border-strong)] bg-[var(--ap-surface)] px-3 text-sm font-bold text-[var(--ap-text)] disabled:opacity-40"
+          >
+            <ArrowLeft className="h-4 w-4" aria-hidden="true" />
+            <span className="sm:sr-only">{ui.back}</span>
+          </button>
+
+          {stepIndex < activeSteps.length - 1 ? (
+            <button
+              type="button"
+              data-testid="tour-next-btn"
+              onClick={() => handleGo(stepIndex + 1)}
+              className="inline-flex min-h-[48px] min-w-[48px] items-center justify-center gap-1 rounded-full bg-[var(--ap-primary)] px-4 text-sm font-bold text-[var(--ap-primary-fg)] hover:bg-[var(--ap-primary-hover)]"
+            >
+              <span>{ui.next}</span>
+              <ArrowRight className="h-4 w-4" aria-hidden="true" />
+            </button>
+          ) : (
+            <button
+              type="button"
+              data-testid="tour-finish-btn"
+              onClick={handleClose}
+              className="inline-flex min-h-[48px] min-w-[48px] items-center justify-center gap-1 rounded-full bg-[var(--ap-primary)] px-4 text-sm font-bold text-[var(--ap-primary-fg)] hover:bg-[var(--ap-primary-hover)]"
+            >
+              <CheckCircle2 className="h-4 w-4" aria-hidden="true" />
+              <span>{ui.finish}</span>
+            </button>
+          )}
+
+          <button
+            ref={closeBtnRef}
+            type="button"
+            onClick={handleClose}
+            aria-label={ui.skip}
+            data-testid="tour-close-btn"
+            className={
+              autoSlot
+                ? 'absolute right-3 top-3 inline-flex h-12 w-12 shrink-0 items-center justify-center rounded-full border border-[var(--ap-border-strong)] bg-[var(--ap-surface)] text-[var(--ap-text)] hover:border-[var(--ap-primary)] sm:static'
+                : 'absolute right-3 top-3 inline-flex h-12 w-12 shrink-0 items-center justify-center rounded-full border border-[var(--ap-border-strong)] bg-[var(--ap-surface)] text-[var(--ap-text)] hover:border-[var(--ap-primary)]'
+            }
+          >
+            <X className="h-5 w-5" aria-hidden="true" />
+          </button>
+        </div>
+      </aside>
+    );
+
+    if (autoSlot) {
+      return (
+        <>
+          {autoRing ? createPortal(autoRing, document.body) : null}
+          {createPortal(autoCard, autoSlot)}
+        </>
+      );
+    }
+
+    return createPortal(
+      <>
+        {autoRing}
+        {autoCard}
+      </>,
+      document.body,
+    );
+  }
+
+  // Explicit modal tour mode: dimmed spotlight backdrop + focus capture/restore
   const viewportH = window.innerHeight;
   const placeAtBottom = rect ? rect.top + rect.height / 2 < viewportH / 2 : true;
 
@@ -397,7 +662,9 @@ export function InteractiveProductTour({ open, onClose }: InteractiveProductTour
             height: rect.height,
             boxShadow: '0 0 0 9999px rgba(9, 14, 19, 0.62)',
           }}
-          className="pointer-events-none fixed rounded-2xl border-[3px] border-[var(--ap-primary)] ring-4 ring-white/80 transition-all duration-200"
+          className={`pointer-events-none fixed border-[3px] border-[var(--ap-primary)] ring-4 ring-white/80 transition-all duration-200 ${
+            isCircle ? 'rounded-full' : 'rounded-2xl'
+          }`}
         />
       )}
 
@@ -413,92 +680,7 @@ export function InteractiveProductTour({ open, onClose }: InteractiveProductTour
           placeAtBottom ? 'bottom-4 sm:bottom-6' : 'top-4 sm:top-6'
         }`}
       >
-        <div className="flex items-start justify-between gap-2">
-          <div className="space-y-1">
-            <p
-              data-testid="tour-step-counter"
-              className="inline-flex items-center gap-1.5 text-xs font-extrabold uppercase tracking-wider text-[var(--ap-primary)]"
-            >
-              <Compass className="h-3.5 w-3.5" aria-hidden="true" />
-              <span>{ui.stepOf(stepIndex + 1, activeSteps.length)}</span>
-            </p>
-            <h2 id={titleId} className="text-lg font-extrabold leading-snug text-[var(--ap-text)]">
-              {stepCopy.title}
-            </h2>
-          </div>
-
-          <button
-            ref={closeBtnRef}
-            type="button"
-            onClick={handleClose}
-            aria-label={ui.skip}
-            data-testid="tour-close-btn"
-            className="inline-flex h-12 w-12 shrink-0 items-center justify-center rounded-full border border-[var(--ap-border-strong)] bg-[var(--ap-surface)] text-[var(--ap-text)] hover:border-[var(--ap-primary)]"
-          >
-            <X className="h-5 w-5" aria-hidden="true" />
-          </button>
-        </div>
-
-        <p id={descId} className="mt-2 text-sm leading-relaxed text-[var(--ap-text-muted)]">
-          {stepCopy.body}
-        </p>
-
-        <div className="mt-4 flex flex-wrap items-center justify-between gap-2">
-          <button
-            type="button"
-            data-testid="tour-listen-btn"
-            onClick={handleListen}
-            aria-pressed={isSpeaking}
-            className="inline-flex min-h-[48px] items-center gap-1.5 rounded-full border border-[var(--ap-primary-border)] bg-[var(--ap-primary-soft)] px-4 text-sm font-bold text-[var(--ap-primary)] hover:bg-[var(--ap-primary)] hover:text-[var(--ap-primary-fg)]"
-          >
-            {isSpeaking ? (
-              <>
-                <Square className="h-3.5 w-3.5 fill-current" aria-hidden="true" />
-                <span>{ui.stop}</span>
-              </>
-            ) : (
-              <>
-                <Volume2 className="h-4 w-4" aria-hidden="true" />
-                <span>{ui.listen}</span>
-              </>
-            )}
-          </button>
-
-          <div className="flex items-center gap-2">
-            <button
-              type="button"
-              data-testid="tour-prev-btn"
-              onClick={() => handleGo(stepIndex - 1)}
-              disabled={stepIndex === 0}
-              className="inline-flex min-h-[48px] items-center gap-1 rounded-full border border-[var(--ap-border-strong)] bg-[var(--ap-surface)] px-3.5 text-sm font-bold text-[var(--ap-text)] disabled:opacity-40"
-            >
-              <ArrowLeft className="h-4 w-4" aria-hidden="true" />
-              <span>{ui.back}</span>
-            </button>
-
-            {stepIndex < activeSteps.length - 1 ? (
-              <button
-                type="button"
-                data-testid="tour-next-btn"
-                onClick={() => handleGo(stepIndex + 1)}
-                className="inline-flex min-h-[48px] items-center gap-1 rounded-full bg-[var(--ap-primary)] px-4 text-sm font-bold text-[var(--ap-primary-fg)] hover:bg-[var(--ap-primary-hover)]"
-              >
-                <span>{ui.next}</span>
-                <ArrowRight className="h-4 w-4" aria-hidden="true" />
-              </button>
-            ) : (
-              <button
-                type="button"
-                data-testid="tour-finish-btn"
-                onClick={handleClose}
-                className="inline-flex min-h-[48px] items-center gap-1 rounded-full bg-[var(--ap-primary)] px-4 text-sm font-bold text-[var(--ap-primary-fg)] hover:bg-[var(--ap-primary-hover)]"
-              >
-                <CheckCircle2 className="h-4 w-4" aria-hidden="true" />
-                <span>{ui.finish}</span>
-              </button>
-            )}
-          </div>
-        </div>
+        {cardContent}
       </div>
     </div>,
     document.body,

@@ -1,5 +1,5 @@
-const SHELL_CACHE = 'accesspulse-shell-v4';
-const DATA_CACHE = 'accesspulse-data-v4';
+const SHELL_CACHE = 'accesspulse-shell-v5';
+const DATA_CACHE = 'accesspulse-data-v5';
 const ACTIVE_CACHES = new Set([SHELL_CACHE, DATA_CACHE]);
 
 const SHELL_ASSETS = ['/', '/manifest.webmanifest', '/icon.svg'];

@@ -132,4 +132,82 @@ test.describe('Interactive Guided Product Tour, Provenance Filter & Marathi/Hind
       'Partially uncovered storm drain',
     );
   });
+
+  test('4. Ask is the main page (/ and /ask) and interactive tour appears automatically on first visit', async ({
+    page,
+  }) => {
+    test.setTimeout(60_000);
+    const speakPayloads: Array<{ text?: string; language?: string }> = [];
+    await page.route('**/api/speak', async (route) => {
+      speakPayloads.push(route.request().postDataJSON() as { text?: string; language?: string });
+      await route.fulfill({
+        status: 200,
+        contentType: 'audio/wav',
+        body: Buffer.alloc(1644),
+      });
+    });
+
+    // /ask redirects cleanly to / (Ask main page)
+    await page.goto('/ask');
+    await expect(page).toHaveURL(/\/$/);
+    await expect(page.getByRole('heading', { level: 1 })).toContainText(/Ask about a place/i);
+    await expect(page.getByTestId('tour-voice-orb')).toBeVisible();
+    await expect(page.getByTestId('tour-ask-omnibar')).toBeVisible();
+
+    for (const vp of [
+      { name: 'desktop', width: 1440, height: 900 },
+      { name: 'mobile', width: 390, height: 844 },
+    ]) {
+      await page.setViewportSize({ width: vp.width, height: vp.height });
+      await page.evaluate(() => localStorage.removeItem('accesspulse_tour_seen_v1'));
+      await page.goto('/');
+
+      // Interactive tutorial visibly appears on its own without clicking any button
+      const autoCard = page.getByTestId('interactive-tour-auto-card');
+      await expect(autoCard).toBeVisible({ timeout: 5_000 });
+      await page.evaluate(async () => {
+        const anims = document
+          .getAnimations({ subtree: true })
+          .filter((a) => a.effect?.getTiming().iterations !== Infinity);
+        await Promise.all(anims.map((a) => a.finished.catch(() => undefined)));
+      });
+      await expect(autoCard.getByTestId('tour-step-counter')).toContainText(/1 of/i);
+      await assertDialogTouchTargets(page, 'interactive-tour-auto-card');
+
+      const axe = await new AxeBuilder({ page }).withTags(WCAG_TAGS).analyze();
+      const serious = axe.violations.filter(
+        (v) => v.impact === 'serious' || v.impact === 'critical',
+      );
+      expect(
+        serious,
+        `${vp.name} auto-tour axe violations: ${JSON.stringify(serious.map((v) => v.id))}`,
+      ).toEqual([]);
+
+      const overflow = await page.evaluate(
+        () => document.documentElement.scrollWidth - window.innerWidth,
+      );
+      expect(overflow).toBeLessThanOrEqual(1);
+
+      // Listen plays audio cleanly
+      await autoCard.getByTestId('tour-listen-btn').click();
+      await expect.poll(() => speakPayloads.length).toBeGreaterThanOrEqual(1);
+
+      // Step forward
+      await autoCard.getByTestId('tour-next-btn').click();
+      await expect(autoCard.getByTestId('tour-step-counter')).toContainText(/2 of/i);
+
+      // Dismiss and confirm it stays hidden after reload
+      await autoCard.getByTestId('tour-close-btn').click();
+      await expect(autoCard).toBeHidden();
+      await page.reload();
+      await page.waitForTimeout(600);
+      await expect(page.getByTestId('interactive-tour-auto-card')).toBeHidden();
+
+      // Relaunch anytime via prominent hero button
+      await page.getByTestId('hero-interactive-tour-btn').click();
+      await expect(page.getByTestId('interactive-tour-dialog')).toBeVisible();
+      await page.keyboard.press('Escape');
+      await expect(page.getByTestId('interactive-tour-dialog')).toBeHidden();
+    }
+  });
 });
