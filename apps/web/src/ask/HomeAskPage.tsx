@@ -43,6 +43,19 @@ function categoryIcon(category?: string) {
  * Gemini-inspired conversational companion stage, destination search,
  * interactive Pune wayfinding map, and responsive multi-column place grid.
  */
+const PLACES_CACHE_KEY = 'accesspulse_places_cache_v1';
+
+function readCachedPlaces(): Place[] {
+  try {
+    const raw = sessionStorage.getItem(PLACES_CACHE_KEY);
+    if (!raw) return [];
+    const parsed = JSON.parse(raw);
+    return Array.isArray(parsed) ? (parsed as Place[]) : [];
+  } catch {
+    return [];
+  }
+}
+
 export function HomeAskPage() {
   const { language, t } = useI18n();
   const { prefs, setLowVisionMode } = useAccessibility();
@@ -51,19 +64,26 @@ export function HomeAskPage() {
   const copy = ASK_STRINGS[language];
 
   const [query, setQuery] = useState('');
-  const [places, setPlaces] = useState<Place[]>([]);
-  const [loading, setLoading] = useState(true);
+  const [places, setPlaces] = useState<Place[]>(() => readCachedPlaces());
+  const [loading, setLoading] = useState<boolean>(() => places.length === 0);
   const [error, setError] = useState<string | null>(null);
   const [showMap, setShowMap] = useState(false);
   const [verifiedOnly, setVerifiedOnly] = useState(false);
 
   const fetchPlaces = useCallback(
     async (searchText: string) => {
-      setLoading(true);
+      setLoading((prev) => (searchText.trim() ? true : prev));
       setError(null);
       try {
         const res = await searchPlaces(searchText);
         setPlaces(res.places);
+        if (!searchText.trim()) {
+          try {
+            sessionStorage.setItem(PLACES_CACHE_KEY, JSON.stringify(res.places));
+          } catch {
+            // ignore storage errors
+          }
+        }
       } catch (err) {
         setError(err instanceof Error ? err.message : copy.apiErrorTitle);
       } finally {

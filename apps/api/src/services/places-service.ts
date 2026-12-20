@@ -237,8 +237,10 @@ function mapGooglePlace(item: GooglePlaceItem): Place | null {
 
 const AUDIT_CACHE_TTL_MS = 30_000;
 const verifiedAuditCountCache = new Map<string, { count: number; expiresAt: number }>();
+let defaultPlacesCache = new WeakMap<DataRepository, { places: Place[]; expiresAt: number }>();
 
 export function invalidatePlaceAuditCache(placeId?: string): void {
+  defaultPlacesCache = new WeakMap();
   if (placeId) {
     verifiedAuditCountCache.delete(placeId);
   } else {
@@ -320,6 +322,12 @@ export async function searchPlacesWithBaseline(
   options: SearchPlacesOptions = {},
 ): Promise<Place[]> {
   const query = options.q?.trim() ?? '';
+  if (!query) {
+    const cached = defaultPlacesCache.get(repo);
+    if (cached && cached.expiresAt > Date.now()) {
+      return cached.places;
+    }
+  }
   const allLocalPlaces = await repo.searchPlaces();
   const localPlaces = query ? await repo.searchPlaces(query) : allLocalPlaces;
 
@@ -345,7 +353,15 @@ export async function searchPlacesWithBaseline(
 
   const orderedLocal = [...auditedLocal, ...otherLocal];
 
-  if (!query || !hasMapsApiKey()) {
+  if (!query) {
+    defaultPlacesCache.set(repo, {
+      places: orderedLocal,
+      expiresAt: Date.now() + AUDIT_CACHE_TTL_MS,
+    });
+    return orderedLocal;
+  }
+
+  if (!hasMapsApiKey()) {
     return orderedLocal;
   }
 

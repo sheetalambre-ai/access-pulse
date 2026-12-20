@@ -1,10 +1,8 @@
-import {
-  GoogleGenAI,
-  Modality,
-  type FunctionResponse,
-  type LiveServerMessage,
-  type Session,
-  type ToolListUnion,
+import type {
+  FunctionResponse,
+  LiveServerMessage,
+  Session,
+  ToolListUnion,
 } from '@google/genai';
 import type { LanguageCode, MobilityProfile } from '@accesspulse/shared';
 import {
@@ -162,6 +160,7 @@ export class AccessPulseLiveClient {
     token: LiveTokenResponse,
     apiVersion: 'v1beta' | 'v1alpha',
   ): Promise<Session> {
+    const { GoogleGenAI, Modality } = await import('@google/genai');
     const ai = new GoogleGenAI({
       apiKey: token.token,
       httpOptions: { apiVersion },

@@ -33,7 +33,7 @@ export const placesRoutes =
   async (app) => {
     app.get<{ Querystring: { q?: string; lat?: string; lng?: string } }>(
       '/api/places/search',
-      async (req) => {
+      async (req, reply) => {
         const parsedLat = req.query.lat !== undefined ? Number(req.query.lat) : undefined;
         const parsedLng = req.query.lng !== undefined ? Number(req.query.lng) : undefined;
         const places = await searchPlacesWithBaseline(storage.repo, {
@@ -42,6 +42,7 @@ export const placesRoutes =
           lng: parsedLng !== undefined && Number.isFinite(parsedLng) ? parsedLng : undefined,
           logger: req.log,
         });
+        reply.header('Cache-Control', 'public, max-age=30, stale-while-revalidate=120');
         return { places };
       },
     );

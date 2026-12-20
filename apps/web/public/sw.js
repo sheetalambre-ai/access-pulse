@@ -1,5 +1,5 @@
-const SHELL_CACHE = 'accesspulse-shell-v5';
-const DATA_CACHE = 'accesspulse-data-v5';
+const SHELL_CACHE = 'accesspulse-shell-v6';
+const DATA_CACHE = 'accesspulse-data-v6';
 const ACTIVE_CACHES = new Set([SHELL_CACHE, DATA_CACHE]);
 
 const SHELL_ASSETS = ['/', '/manifest.webmanifest', '/icon.svg'];
@@ -53,6 +53,26 @@ self.addEventListener('fetch', (event) => {
     pathname.startsWith('/api/speak') ||
     pathname.startsWith('/media/videos/')
   ) {
+    return;
+  }
+
+  // Places search list: stale-while-revalidate for instant Home refresh
+  if (pathname === '/api/places/search') {
+    event.respondWith(
+      caches.open(DATA_CACHE).then((cache) =>
+        cache.match(request).then((cached) => {
+          const networkFetch = fetch(request)
+            .then((response) => {
+              if (response.ok) {
+                cache.put(request, response.clone()).catch(() => undefined);
+              }
+              return response;
+            })
+            .catch(() => cached);
+          return cached || networkFetch;
+        }),
+      ),
+    );
     return;
   }
 
@@ -122,18 +142,26 @@ self.addEventListener('fetch', (event) => {
     return;
   }
 
-  // SPA navigation requests: network-first falling back to cached shell
+  // SPA navigation requests: stale-while-revalidate for instant refreshes
   if (request.mode === 'navigate') {
     event.respondWith(
-      fetch(request)
-        .then((response) => {
-          if (response.ok) {
-            const copy = response.clone();
-            caches.open(SHELL_CACHE).then((cache) => cache.put('/', copy)).catch(() => undefined);
+      caches.open(SHELL_CACHE).then((cache) =>
+        cache.match('/').then((cached) => {
+          const networkFetch = fetch(request)
+            .then((response) => {
+              if (response.ok) {
+                cache.put('/', response.clone()).catch(() => undefined);
+              }
+              return response;
+            })
+            .catch(() => cached);
+          if (cached) {
+            event.waitUntil(networkFetch);
+            return cached;
           }
-          return response;
-        })
-        .catch(() => caches.match('/')),
+          return networkFetch;
+        }),
+      ),
     );
   }
 });

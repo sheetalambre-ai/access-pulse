@@ -2,6 +2,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import Fastify, { type FastifyInstance } from 'fastify';
+import compress from '@fastify/compress';
 import cors from '@fastify/cors';
 import multipart from '@fastify/multipart';
 import fastifyStatic from '@fastify/static';
@@ -77,6 +78,12 @@ export async function buildServer(options: BuildServerOptions = {}): Promise<Fas
     }
   });
 
+  // Enable gzip/brotli compression for all text/JSON/JS/CSS responses >= 1KB
+  await app.register(compress, {
+    global: true,
+    threshold: 1024,
+  });
+
   await app.register(multipart, {
     limits: {
       fileSize: 60 * 1024 * 1024, // 60 MB ceiling for 90s compressed video uploads
@@ -90,6 +97,9 @@ export async function buildServer(options: BuildServerOptions = {}): Promise<Fas
       root: fixturesFramesDir,
       prefix: '/media/frames/',
       decorateReply: false,
+      setHeaders: (res) => {
+        res.header('Cache-Control', 'public, max-age=86400');
+      },
     });
   }
 
@@ -115,8 +125,9 @@ export async function buildServer(options: BuildServerOptions = {}): Promise<Fas
   const storage = createStorageBundle({ dataDir: options.dataDir });
 
   // Sweep any audits interrupted mid-analysis by a previous process shutdown/restart
+  // Run non-blocking so Cloud Run binds port 8080 immediately on cold starts.
   if (storage.repo.failStaleAnalyzingAudits) {
-    await storage.repo
+    void storage.repo
       .failStaleAnalyzingAudits(
         'Video analysis was interrupted by a server restart. Please upload again.',
       )
@@ -140,12 +151,24 @@ export async function buildServer(options: BuildServerOptions = {}): Promise<Fas
     await app.register(fastifyStatic, {
       root: env.WEB_DIST_DIR,
       prefix: '/',
+      setHeaders: (res, filePath) => {
+        const normalized = filePath.replace(/\\/g, '/');
+        const base = path.basename(normalized);
+        if (normalized.includes('/assets/')) {
+          res.header('Cache-Control', 'public, max-age=31536000, immutable');
+        } else if (base === 'index.html' || base === 'sw.js') {
+          res.header('Cache-Control', 'no-cache');
+        } else {
+          res.header('Cache-Control', 'public, max-age=3600');
+        }
+      },
     });
 
     app.setNotFoundHandler((req, reply) => {
       if (req.url.startsWith('/api/') || req.url.startsWith('/media/')) {
         return reply.code(404).send({ error: 'Not found', code: 'NOT_FOUND' });
       }
+      reply.header('Cache-Control', 'no-cache');
       return reply.sendFile('index.html');
     });
   }

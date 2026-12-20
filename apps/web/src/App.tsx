@@ -8,10 +8,8 @@ import { AnnouncerProvider } from './lib/live-region';
 import { AuthProvider } from './lib/auth-context';
 import { AppShell } from './components/AppShell';
 import { LoadingSkeleton } from './components/LoadingSkeleton';
+import { HomeAskPage } from './ask/HomeAskPage';
 
-const HomeAskPage = lazy(() =>
-  import('./ask/HomeAskPage').then((m) => ({ default: m.HomeAskPage })),
-);
 const OnboardingPage = lazy(() =>
   import('./onboarding/OnboardingPage').then((m) => ({ default: m.OnboardingPage })),
 );
