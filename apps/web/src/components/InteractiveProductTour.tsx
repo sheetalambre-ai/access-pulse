@@ -327,11 +327,31 @@ export function InteractiveProductTour({
   }, [isAuto, open]);
 
   // Scroll target into view (skip step 0 scroll in auto mode to avoid layout jump on arrival)
+  // Attach CSS highlight directly to target in auto mode so it never drifts during resize/scroll
   useLayoutEffect(() => {
     if (!open || !currentStep) return;
     const shouldScroll = !isAuto || stepIndex > 0;
     const el = findVisibleTarget(currentStep.selectors);
-    if (el && shouldScroll) {
+
+    if (isAuto) {
+      if (el) {
+        el.setAttribute('data-ap-tour-highlight', 'true');
+        if (shouldScroll) {
+          el.scrollIntoView({
+            behavior: effectiveReducedMotion ? 'auto' : 'smooth',
+            block: 'center',
+          });
+        }
+      }
+      setRect(null);
+      return () => {
+        el?.removeAttribute('data-ap-tour-highlight');
+      };
+    }
+
+    if (stepIndex === 0) {
+      window.scrollTo({ top: 0, behavior: 'auto' });
+    } else if (el && shouldScroll) {
       el.scrollIntoView({
         behavior: effectiveReducedMotion ? 'auto' : 'smooth',
         block: 'center',
@@ -340,10 +360,18 @@ export function InteractiveProductTour({
     const measureTimer = window.setTimeout(measureTarget, effectiveReducedMotion ? 20 : 280);
     measureTarget();
 
+    let resizeObserver: ResizeObserver | null = null;
+    if (typeof ResizeObserver !== 'undefined') {
+      resizeObserver = new ResizeObserver(() => measureTarget());
+      if (el) resizeObserver.observe(el);
+      resizeObserver.observe(document.body);
+    }
+
     window.addEventListener('resize', measureTarget);
     window.addEventListener('scroll', measureTarget, true);
     return () => {
       window.clearTimeout(measureTimer);
+      resizeObserver?.disconnect();
       window.removeEventListener('resize', measureTarget);
       window.removeEventListener('scroll', measureTarget, true);
     };
@@ -499,25 +527,10 @@ export function InteractiveProductTour({
   );
 
   // Non-blocking first-visit mode: sleek inline horizontal dock on all viewports (zero overlap)
+  // The highlight ring is locked directly to the target element via [data-ap-tour-highlight="true"].
   if (isAuto) {
     // Wait for the inline Ask slot to mount rather than flashing a floating overlay over controls
     if (!autoSlot) return null;
-
-    const autoRing = rect ? (
-      <div
-        aria-hidden="true"
-        data-testid="tour-auto-spotlight"
-        style={{
-          top: rect.top,
-          left: rect.left,
-          width: rect.width,
-          height: rect.height,
-        }}
-        className={`pointer-events-none fixed z-20 border-[3px] border-[var(--ap-primary)] ring-4 ring-[var(--ap-primary)]/20 transition-all duration-200 ${
-          isCircle ? 'rounded-full' : 'rounded-2xl'
-        }`}
-      />
-    ) : null;
 
     const autoCard = (
       <aside
@@ -617,22 +630,7 @@ export function InteractiveProductTour({
       </aside>
     );
 
-    if (autoSlot) {
-      return (
-        <>
-          {autoRing ? createPortal(autoRing, document.body) : null}
-          {createPortal(autoCard, autoSlot)}
-        </>
-      );
-    }
-
-    return createPortal(
-      <>
-        {autoRing}
-        {autoCard}
-      </>,
-      document.body,
-    );
+    return createPortal(autoCard, autoSlot);
   }
 
   // Explicit modal tour mode: dimmed spotlight backdrop + focus capture/restore
@@ -662,7 +660,7 @@ export function InteractiveProductTour({
             height: rect.height,
             boxShadow: '0 0 0 9999px rgba(9, 14, 19, 0.62)',
           }}
-          className={`pointer-events-none fixed border-[3px] border-[var(--ap-primary)] ring-4 ring-white/80 transition-all duration-200 ${
+          className={`pointer-events-none fixed border-[3px] border-[var(--ap-primary)] ring-4 ring-white/80 ${
             isCircle ? 'rounded-full' : 'rounded-2xl'
           }`}
         />

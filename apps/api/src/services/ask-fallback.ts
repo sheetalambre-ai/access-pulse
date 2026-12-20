@@ -1102,6 +1102,29 @@ export async function handleAskFallback(
     answerText = await localizeAccessibilityText(answerText, req.language, {
       client: options?.client,
     });
+    const localizedKnownFacts =
+      companion.knownFacts.length > 0
+        ? await Promise.all(
+            companion.knownFacts.map((fact) =>
+              localizeAccessibilityText(fact, req.language, { client: options?.client }),
+            ),
+          )
+        : companion.knownFacts;
+    const localizedVerdict = companion.overallVerdict?.oneLineReason
+      ? {
+          ...companion.overallVerdict,
+          oneLineReason: await localizeAccessibilityText(
+            companion.overallVerdict.oneLineReason,
+            req.language,
+            { client: options?.client },
+          ),
+        }
+      : companion.overallVerdict;
+    companion = {
+      ...companion,
+      knownFacts: localizedKnownFacts,
+      ...(localizedVerdict ? { overallVerdict: localizedVerdict } : {}),
+    };
   }
 
   let audioBase64 = '';

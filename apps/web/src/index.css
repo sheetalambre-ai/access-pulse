@@ -37,6 +37,22 @@
   }
 }
 
+/* CSS-locked auto-tour highlight: moves in lockstep with the element on resize/scroll */
+[data-ap-tour-highlight="true"] {
+  outline: 3px solid var(--ap-primary);
+  outline-offset: 4px;
+}
+
+html[data-contrast="high"] [data-ap-tour-highlight="true"] {
+  outline: 3.5px solid var(--ap-focus);
+  outline-offset: 4px;
+}
+
+[data-ap-tour-highlight="true"]:focus-visible {
+  outline: 3px solid var(--ap-focus);
+  outline-offset: 4px;
+}
+
 /* Soft Gemini-inspired ambient background mesh */
 .ap-ambient-bg {
   background-image:
